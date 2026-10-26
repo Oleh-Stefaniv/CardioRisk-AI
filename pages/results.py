@@ -14,7 +14,6 @@ from components.risk_engine import (
     get_insurance_profile,
     calculate_subdisease_risks,
     calculate_time_horizon_projections,
-    get_transcarpathia_epidemiology_data,
     get_non_pharmacological_guidance,
     get_reimbursement_patient_guide
 )
@@ -33,9 +32,6 @@ def render_results_page():
         st.session_state['is_doctor_view'] = ("Для лікаря" in user_store['persp_selection'])
     if 'insurance_choice' in user_store:
         st.session_state['insurance_choice'] = user_store['insurance_choice']
-    if 'region_choice' in user_store:
-        st.session_state['region_choice'] = user_store['region_choice']
-        st.session_state['is_transcarpathia'] = ("Закарпатськ" in user_store['region_choice'])
 
     # Fallback default data if visited directly without calculator
     if not st.session_state.get('calculation_done', False):
@@ -76,7 +72,6 @@ def render_results_page():
     input_data = st.session_state['input_data']
     is_clinical_mode = st.session_state.get('is_clinical_mode', False)
     is_doctor_view = st.session_state.get('is_doctor_view', False)
-    is_transcarpathia = st.session_state.get('is_transcarpathia', False)
     insurance_choice = st.session_state.get('insurance_choice', "🏛️ Державна програма «Доступні ліки» (НСЗУ / 100% реімбурсація)")
     patient_info = st.session_state.get('patient_summary', {})
 
@@ -103,9 +98,6 @@ def render_results_page():
             </span>
             <span style="font-size:0.75rem; font-weight:700; padding:0.25rem 0.65rem; border-radius:6px; background:#F8FAFC; color:#475569; border:1px solid #CBD5E1;">
                 {'🩺 Режим лікаря' if is_doctor_view else '👤 Режим пацієнта'}
-            </span>
-            <span style="font-size:0.75rem; font-weight:700; padding:0.25rem 0.65rem; border-radius:6px; background:{'#FEF3C7' if is_transcarpathia else '#F8FAFC'}; color:{'#92400E' if is_transcarpathia else '#475569'}; border:1px solid {'#FCD34D' if is_transcarpathia else '#CBD5E1'};">
-                {'🏔️ Закарпаття (+15%)' if is_transcarpathia else '🇺🇦 Україна'}
             </span>
         </div>
         """)
@@ -343,12 +335,11 @@ def render_results_page():
     patient_info['insurance_covered_pct'] = ins['covered_pct']
     patient_info['insurance_plan_desc'] = ins['desc']
 
-    # ── РОЗРАХУНОК ДИФЕРЕНЦІАЦІЇ ТА РЕГІОНАЛЬНИХ ДАНИХ (Вимоги проф. Міци О.В.) ──
-    subdisease_risks = calculate_subdisease_risks(input_data, prob, is_clinical_mode, is_transcarpathia)
+    # ── РОЗРАХУНОК ДИФЕРЕНЦІАЦІЇ ТА КЛІНІЧНИХ РЕКОМЕНДАЦІЙ ──
+    subdisease_risks = calculate_subdisease_risks(input_data, prob, is_clinical_mode)
     time_horizons = calculate_time_horizon_projections(prob, sim_new_prob)
     non_pharm_guide = get_non_pharmacological_guidance(input_data, is_clinical_mode)
     reimburse_guide = get_reimbursement_patient_guide()
-    transcarpathia_data = get_transcarpathia_epidemiology_data()
 
     # PDF Report generator function
     def generate_pdf_report_bytes():
@@ -370,13 +361,12 @@ def render_results_page():
         )
         return buf.getvalue()
 
-    # 6 КЛІНІЧНО-АНАЛІТИЧНИХ ВКЛАДОК
-    res_tab1, res_tab2, res_tab3, res_tab4, res_tab5, res_tab6 = st.tabs([
+    # 5 КЛІНІЧНО-АНАЛІТИЧНИХ ВКЛАДОК
+    res_tab1, res_tab2, res_tab3, res_tab4, res_tab5 = st.tabs([
         "🔍 SHAP & Профіль",
         "🫀 5 Нозологій & Горизонти",
         "⚡ Що-якщо? (What-If)",
         "💊 План терапії & Ліки",
-        "🏔️ Регіон (Закарпаття)",
         "📄 Висновок (PDF)"
     ])
 
@@ -772,34 +762,78 @@ def render_results_page():
             </div>
             """)
 
-        # REIMBURSEMENT SAVINGS WIDGET
+        # REIMBURSEMENT SAVINGS & FULL COURSE CALCULATION WIDGET
         st.markdown("<div style='height:0.8rem;'></div>", unsafe_allow_html=True)
+
+        st.markdown("<div style='font-size:0.88rem; font-weight:700; color:#1E293B; margin-bottom:0.35rem;'>📅 Оберіть тривалість безперервного курсу терапії:</div>", unsafe_allow_html=True)
+        col_dur1, col_dur2 = st.columns([2.3, 1.7])
+        with col_dur1:
+            duration_labels = [
+                "1 місяць (30 днів — стартова титрація дози)",
+                "6 місяців (півріччя — стабілізація гемодинаміки)",
+                "12 місяців (1 рік — довгострокова вторинна профілактика)"
+            ]
+            chosen_duration = st.radio(
+                "Період курсу лікування:",
+                options=duration_labels,
+                index=2,
+                key="res_treatment_period_radio",
+                horizontal=False,
+                label_visibility="collapsed"
+            )
+        with col_dur2:
+            render_html("""
+            <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:0.65rem 0.8rem; font-size:0.75rem; color:#475569; line-height:1.45;">
+                <b style="color:#2563EB;">💡 Клінічний стандарт ESC 2024:</b>
+                Кардіоваскулярна терапія (статини, антигіпертензивні) має строго курсовий характер. Безперервний прийом 12 місяців запобігає 4 із 5 повторних інфарктів та інсультів.
+            </div>
+            """)
+
+        months_mult = 1 if "1 місяць" in chosen_duration else (6 if "6 місяців" in chosen_duration else 12)
+        period_text = "1 місяць (30 днів)" if months_mult == 1 else ("6 місяців (півріччя)" if months_mult == 6 else "12 місяців (1 рік)")
+        period_col_hdr = "1 міс" if months_mult == 1 else ("6 міс" if months_mult == 6 else "1 рік")
+
+        # Calculate totals
+        is_dostupni = "Доступні ліки" in insurance_choice
+        m_market = ins.get('monthly_market_total', 415)
+        m_copay = ins.get('monthly_copay_total', 0)
+
+        calc_market_total = m_market * months_mult
+        calc_copay_total = m_copay * months_mult
+        if is_dostupni or m_copay == 0:
+            calc_savings_total = calc_market_total - calc_copay_total
+        else:
+            calc_savings_total = ins.get('monthly_savings_total', 350) * months_mult
+
         render_html(f"""
         <div class="savings-card">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
                 <div>
-                    <span class="savings-tag">🏛️ Державна програма «Доступні ліки» (НСЗУ)</span>
-                    <div style="font-size:1.12rem; font-weight:800; color:#1E293B; margin-top:0.25rem;">
-                        Калькулятор персональної економії сімейного бюджету
+                    <span class="savings-tag">🏛️ {ins['title']}</span>
+                    <div style="font-size:1.15rem; font-weight:800; color:#1E293B; margin-top:0.25rem;">
+                        Розрахунок вартості лікування та персональної економії
+                    </div>
+                    <div style="font-size:0.78rem; color:#64748B; margin-top:0.15rem;">
+                        Розраховано на обраний період: <b style="color:#2563EB;">{period_text}</b>
                     </div>
                 </div>
                 <div style="text-align:right;">
-                    <span style="font-size:0.73rem; color:#64748B;">Покриття в аптеках України:</span>
-                    <div style="font-size:0.95rem; font-weight:700; color:#059669;">100% безкоштовно (е-рецепт)</div>
+                    <span style="font-size:0.73rem; color:#64748B;">Статус покриття в аптеках:</span>
+                    <div style="font-size:0.95rem; font-weight:700; color:{ins['badge_color']};">{ins['covered_pct']}</div>
                 </div>
             </div>
             <div class="savings-metric-box">
                 <div>
-                    <div style="font-size:0.72rem; color:#64748B; text-transform:uppercase; font-weight:600;">Вартість препаратів в аптеці:</div>
-                    <div style="font-size:1.05rem; font-weight:700; color:#DC2626; text-decoration:line-through;">480 – 650 грн / міс</div>
+                    <div style="font-size:0.72rem; color:#64748B; text-transform:uppercase; font-weight:600;">Ринкова ціна в аптеці ({period_col_hdr}):</div>
+                    <div style="font-size:1.15rem; font-weight:700; color:#DC2626; {'text-decoration:line-through;' if calc_copay_total < calc_market_total else ''}">{calc_market_total:,.0f} грн</div>
                 </div>
                 <div>
-                    <div style="font-size:0.72rem; color:#64748B; text-transform:uppercase; font-weight:600;">Витрати за програмою «Доступні ліки»:</div>
-                    <div style="font-size:1.45rem; font-weight:800; color:#059669;">0 грн / міс</div>
+                    <div style="font-size:0.72rem; color:#64748B; text-transform:uppercase; font-weight:600;">Фактичні витрати пацієнта:</div>
+                    <div style="font-size:1.55rem; font-weight:800; color:{ins['badge_color']};">{calc_copay_total:,.0f} грн</div>
                 </div>
                 <div>
-                    <div style="font-size:0.72rem; color:#64748B; text-transform:uppercase; font-weight:600;">Річна економія коштів:</div>
-                    <div class="savings-big-number">~5 760 – 7 800 грн</div>
+                    <div style="font-size:0.72rem; color:#64748B; text-transform:uppercase; font-weight:600;">Чиста економія за {period_col_hdr}:</div>
+                    <div class="savings-big-number">+{calc_savings_total:,.0f} грн</div>
                 </div>
             </div>
 
@@ -820,102 +854,52 @@ def render_results_page():
                     ''' for s in reimburse_guide['steps']])}
                 </div>
             </div>
-
-            <div style="margin-top:0.75rem; background:#ECFDF5; border:1px solid #A7F3D0; border-radius:8px; padding:0.65rem 0.85rem;">
-                <b style="font-size:0.78rem; color:#065F46;">💡 Важливе клінічне роз'яснення: Чи може кардіолог виписати е-рецепт?</b>
-                <div style="font-size:0.75rem; color:#047857; margin-top:0.2rem; line-height:1.45;">
-                    {reimburse_guide['cardiologist_faq']['answer']}
-                </div>
-            </div>
         </div>
         """)
 
-        # Medication schedule under selected plan
-        st.markdown(f"<b style='color:#2563EB; font-size:0.85rem;'>Рекомендований пакет ліків за планом «{ins['title']}»:</b>", unsafe_allow_html=True)
-        meds_df = pd.DataFrame([
-            {
-                "Препарат / Схема": m[0],
-                "Фармакологічна дія": m[1],
-                "Умови отримання": m[2],
-                "Орієнтовна ринкова ціна": m[3]
-            }
-            for m in ins['meds']
-        ])
+        # Medication schedule under selected plan with period calculation
+        st.markdown(f"<b style='color:#2563EB; font-size:0.88rem;'>Деталізований розрахунок вартості препаратів на період «{period_text}»:</b>", unsafe_allow_html=True)
+        meds_rows = []
+        for m in ins['meds']:
+            price_m = m['price_month']
+            copay_m = m['copay_month']
+            price_period = price_m * months_mult
+            copay_period = copay_m * months_mult
+            save_period = price_period - copay_period if (is_dostupni or copay_period == 0) else (m.get('savings_month', 100) * months_mult if 'savings_month' in m else price_period - copay_period)
+            meds_rows.append({
+                "Препарат / Дозування": m['name'],
+                "Фармакологічна дія": m['action'],
+                "Умови отримання": m['coverage'],
+                "Ціна в аптеці (1 міс)": f"{price_m} грн",
+                f"Вартість на {period_col_hdr}": f"{price_period} грн",
+                f"Доплата пацієнта ({period_col_hdr})": f"{copay_period} грн",
+                f"Економія ({period_col_hdr})": f"{save_period} грн"
+            })
+
+        # Summary row
+        meds_rows.append({
+            "Препарат / Дозування": f"Всього / РАЗОМ за {period_col_hdr}",
+            "Фармакологічна дія": "Комплексна кардіопротективна схема",
+            "Умови отримання": ins['covered_pct'],
+            "Ціна в аптеці (1 міс)": f"{m_market} грн",
+            f"Вартість на {period_col_hdr}": f"{calc_market_total} грн",
+            f"Доплата пацієнта ({period_col_hdr})": f"{calc_copay_total} грн",
+            f"Економія ({period_col_hdr})": f"{calc_savings_total} грн"
+        })
+
+        meds_df = pd.DataFrame(meds_rows)
         st.dataframe(meds_df, use_container_width=True, hide_index=True)
 
         st.markdown("<div style='height:0.4rem;'></div>", unsafe_allow_html=True)
         render_html("""
         <div style="background:#F8FAFC; border:1px dashed #CBD5E1; border-radius:8px; padding:0.75rem; font-size:0.78rem; color:#64748B; line-height:1.5;">
             <b style="color:#2563EB;">⚖️ Принцип етичного ШІ (Algorithmic Fairness):</b>
-            Оцінка ризику розраховується виключно на основі об'єктивних біомаркерів пацієнта без впливу фінансового або страхового статусу. Профіль покриття використовується суто для підбору фінансово досяжного лікування.
+            Оцінка ризику розраховується виключно на основі об'єктивних біомаркерів пацієнта без впливу фінансового або страхового статусу. Профіль покриття використовується суто для підбору фінансово досяжного лікування та оптимізації витрат.
         </div>
         """)
 
-    # ── TAB 5: REGIONAL TRANSCARPATHIA EPIDEMIOLOGY ──
+    # ── TAB 5: PDF REPORT ──
     with res_tab5:
-        st.markdown("##### 🏔️ Регіональна специфіка серцево-судинних патологій (Закарпатська область):")
-        st.caption("Аналіз епідеміологічних показників, ендемічних та географічних чинників Карпатського регіону (наукова пропозиція проф. Міци О.В.):")
-
-        c_reg_m1, c_reg_m2, c_reg_m3 = st.columns(3)
-        with c_reg_m1:
-            render_html(f"""
-            <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px; padding:0.8rem; text-align:center;">
-                <div style="font-size:0.7rem; color:#64748B; font-weight:700; text-transform:uppercase;">Поширеність ССЗ у дорослих:</div>
-                <div style="font-size:1.6rem; font-weight:800; color:#DC2626; margin-top:0.2rem;">{transcarpathia_data['cvd_prevalence_pct']}%</div>
-                <div style="font-size:0.7rem; color:#94A3B8;">один із найвищих в Україні</div>
-            </div>
-            """)
-        with c_reg_m2:
-            render_html(f"""
-            <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px; padding:0.8rem; text-align:center;">
-                <div style="font-size:0.7rem; color:#64748B; font-weight:700; text-transform:uppercase;">Артеріальна гіпертензія:</div>
-                <div style="font-size:1.6rem; font-weight:800; color:#D97706; margin-top:0.2rem;">{transcarpathia_data['hypertension_pct']}%</div>
-                <div style="font-size:0.7rem; color:#94A3B8;">кожен 3-й житель області</div>
-            </div>
-            """)
-        with c_reg_m3:
-            render_html(f"""
-            <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px; padding:0.8rem; text-align:center;">
-                <div style="font-size:0.7rem; color:#64748B; font-weight:700; text-transform:uppercase;">Захворюваність ХСК:</div>
-                <div style="font-size:1.6rem; font-weight:800; color:#2563EB; margin-top:0.2rem;">58.4 тис.</div>
-                <div style="font-size:0.7rem; color:#94A3B8;">на 100 тис. населення/рік</div>
-            </div>
-            """)
-
-        st.markdown("<div style='height:0.8rem;'></div>", unsafe_allow_html=True)
-        st.markdown("###### 🔍 4 ключові специфічні фактори ризику в Закарпатті:")
-        for rf in transcarpathia_data['risk_factors']:
-            render_html(f"""
-            <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-left:4px solid #2563EB; border-radius:8px; padding:0.65rem 0.85rem; margin-bottom:0.45rem;">
-                <div style="display:flex; align-items:center; gap:0.4rem;">
-                    <span style="font-size:1rem;">{rf['icon']}</span>
-                    <b style="color:#1E293B; font-size:0.85rem;">{rf['factor']}</b>
-                </div>
-                <div style="font-size:0.78rem; color:#475569; margin-top:0.2rem; line-height:1.45;">
-                    {rf['impact']}
-                </div>
-            </div>
-            """)
-
-        st.markdown("<div style='height:0.6rem;'></div>", unsafe_allow_html=True)
-        render_html(f"""
-        <div style="background:#FFFBEB; border:1px solid #FCD34D; border-radius:10px; padding:0.85rem 1rem; font-size:0.8rem; color:#92400E; line-height:1.55;">
-            <b>📍 Статус врахування регіонального фактора:</b><br>
-            {'✅ <b>Активовано для поточного пацієнта:</b> застосовано калібрувальний мультиплікатор Закарпатського регіону (1.15×) з урахуванням ендемічного йододефіциту та висотних барометричних коливань.' if is_transcarpathia else 'ℹ️ <b>Загальнонаціональний рівень:</b> пацієнт оцінюється за базовою загальноукраїнською популяційною моделлю. Для включення регіонального фактора оберіть «Закарпатська область» у калькуляторі.'}
-        </div>
-        """)
-
-        st.markdown("<div style='height:0.8rem;'></div>", unsafe_allow_html=True)
-        st.markdown("<b style='color:#1E293B; font-size:0.85rem;'>🏥 Провідні кардіологічні центри Закарпатської області:</b>", unsafe_allow_html=True)
-        for inst in transcarpathia_data['health_institutions']:
-            render_html(f"""
-            <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:6px; padding:0.45rem 0.75rem; margin-bottom:0.35rem; font-size:0.79rem; color:#334155;">
-                🏥 <b>{inst}</b>
-            </div>
-            """)
-
-    # ── TAB 6: PDF REPORT ──
-    with res_tab6:
         st.markdown("##### Офіційний медичний висновок (CDSS Clinical Summary):")
         st.caption("Згенерований протокол містить повний антропометричний профіль, оцінку ризику, факторний аналіз TreeSHAP та персоналізований план лікування.")
 

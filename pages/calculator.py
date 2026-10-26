@@ -49,8 +49,7 @@ def render_calculator_page():
             'clin_alco': "Помірно або не вживаю",
             'clin_act': "Так (≥150 хв/тиждень)",
             'clin_fam': "Ні",
-            'insurance_choice': "🏛️ Державна програма «Доступні ліки» (НСЗУ / 100% реімбурсація)",
-            'region_choice': "🇺🇦 Україна (Загальнонаціональний рівень)"
+            'insurance_choice': "🏛️ Державна програма «Доступні ліки» (НСЗУ / 100% реімбурсація)"
         }
     store = st.session_state['user_store']
 
@@ -61,8 +60,6 @@ def render_calculator_page():
             st.session_state[w_k] = v
     if "w_insurance_profile" not in st.session_state and "insurance_choice" in store:
         st.session_state["w_insurance_profile"] = store["insurance_choice"]
-    if "w_region_choice" not in st.session_state and "region_choice" in store:
-        st.session_state["w_region_choice"] = store["region_choice"]
 
     # ── 2. НАВІГАЦІЙНИЙ РЯДОК ──
     col_nav1, col_nav2 = st.columns([1, 1])
@@ -640,54 +637,31 @@ def render_calculator_page():
             'DiffWalk': 0
         }
 
-    # ── 5. КАРТКА МЕДИЧНОГО СТРАХУВАННЯ ТА РЕГІОНАЛЬНОГО ФАКТОРА ──
+    # ── 5. КАРТКА МЕДИЧНОГО СТРАХУВАННЯ ТА БЮДЖЕТУ ──
     st.markdown("<hr style='margin:1.4rem 0 1rem; border:none; border-bottom:1px solid #E2E8F0;'>", unsafe_allow_html=True)
-    c_reg1, c_reg2 = st.columns(2, gap="medium")
-    with c_reg1:
-        st.markdown("<div style='font-size:0.86rem; font-weight:700; color:#2563EB; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.4rem;'>💳 Програма покриття (для терапії):</div>", unsafe_allow_html=True)
-        ins_opts = [
-            "🏛️ Державна програма «Доступні ліки» (НСЗУ / 100% реімбурсація)",
-            "🛡️ Добровільне медичне страхування (ДМС / Повне покриття)",
-            "💵 Без страхування (Самооплата / Оптимізація витрат)",
-            "💎 Преміум-страхування (VIP / Приватна кардіоклініка)"
-        ]
-        ins_idx = ins_opts.index(store['insurance_choice']) if store['insurance_choice'] in ins_opts else 0
-        insurance_choice = st.selectbox(
-            "Програма медичного покриття:",
-            options=ins_opts,
-            index=ins_idx,
-            key="w_insurance_profile",
-            help="Принцип Algorithmic Fairness: страховий статус НЕ впливає на біологічний розрахунок імовірності ССЗ, але визначає доступність та фінансову реалістичність призначеного лікування."
-        )
-        store['insurance_choice'] = insurance_choice
-        st.caption("ℹ️ *Algorithmic Fairness:* ШІ підбирає доступні ліки під обрану програму.")
-
-    with c_reg2:
-        st.markdown("<div style='font-size:0.86rem; font-weight:700; color:#2563EB; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.4rem;'>📍 Регіональний фактор проживання:</div>", unsafe_allow_html=True)
-        reg_opts = [
-            "🇺🇦 Україна (Загальнонаціональний рівень)",
-            "🏔️ Закарпатська область (Ендемічний регіон ССЗ)"
-        ]
-        cur_reg = store.get('region_choice', reg_opts[0])
-        reg_idx = reg_opts.index(cur_reg) if cur_reg in reg_opts else 0
-        region_choice = st.selectbox(
-            "Регіон проживання пацієнта:",
-            options=reg_opts,
-            index=reg_idx,
-            key="w_region_choice",
-            help="Закарпаття має високу захворюваність на артеріальну гіпертензію (~33.8%), йододефіцит та перепади тиску в гірських районах."
-        )
-        store['region_choice'] = region_choice
-        is_transcarpathia = ("Закарпатськ" in region_choice)
-        st.caption("ℹ️ *Регіональна специфіка:* Враховує ендемічний йододефіцит та раціон Карпатського регіону." if is_transcarpathia else "ℹ️ Загальнонаціональна популяційна статистика України.")
+    st.markdown("<div style='font-size:0.86rem; font-weight:700; color:#2563EB; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.4rem;'>💳 Програма покриття (для терапії):</div>", unsafe_allow_html=True)
+    ins_opts = [
+        "🏛️ Державна програма «Доступні ліки» (НСЗУ / 100% реімбурсація)",
+        "🛡️ Добровільне медичне страхування (ДМС / Повне покриття)",
+        "💵 Без страхування (Самооплата / Оптимізація витрат)",
+        "💎 Преміум-страхування (VIP / Приватна кардіоклініка)"
+    ]
+    ins_idx = ins_opts.index(store['insurance_choice']) if store['insurance_choice'] in ins_opts else 0
+    insurance_choice = st.selectbox(
+        "Програма медичного покриття:",
+        options=ins_opts,
+        index=ins_idx,
+        key="w_insurance_profile",
+        help="Принцип Algorithmic Fairness: страховий статус НЕ впливає на біологічний розрахунок імовірності ССЗ, але визначає доступність та фінансову реалістичність призначеного лікування."
+    )
+    store['insurance_choice'] = insurance_choice
+    st.caption("ℹ️ *Algorithmic Fairness:* ШІ оцінює ризик суто за біомаркерами пацієнта, а програму покриття використовує для підбору фінансово досяжних ліків та розрахунку економії.")
 
     # ── 6. АВТОМАТИЧНИЙ РОЗРАХУНОК У ФОНІ ──
     st.session_state['input_data'] = input_data
     st.session_state['is_clinical_mode'] = is_clinical_mode
     st.session_state['is_doctor_view'] = is_doctor_view
     st.session_state['insurance_choice'] = insurance_choice
-    st.session_state['region_choice'] = region_choice
-    st.session_state['is_transcarpathia'] = ("Закарпатськ" in region_choice)
     st.session_state['patient_summary'] = patient_summary
     st.session_state['calculation_done'] = True
 
