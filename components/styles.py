@@ -318,12 +318,13 @@ div[data-baseweb="tab-border"] {
 .stTabs [data-baseweb="tab"], [data-testid="stTabs"] [data-baseweb="tab"] {
     border-radius: 8px !important;
     font-weight: 600 !important;
-    font-size: 0.86rem !important;
-    padding: 0.5rem 1.1rem !important;
+    font-size: 0.81rem !important;
+    padding: 0.38rem 0.65rem !important;
     color: #64748B !important;
     background: transparent !important;
     border: 1px solid transparent !important;
     transition: all 0.18s ease !important;
+    white-space: nowrap !important;
 }
 .stTabs [data-baseweb="tab"]:hover, [data-testid="stTabs"] [data-baseweb="tab"]:hover {
     color: #1E293B !important;

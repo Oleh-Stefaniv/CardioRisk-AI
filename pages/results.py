@@ -11,7 +11,12 @@ from components.risk_engine import (
     init_models,
     SCREENING_FEATURE_TRANSLATIONS,
     CLINICAL_FEATURE_TRANSLATIONS,
-    get_insurance_profile
+    get_insurance_profile,
+    calculate_subdisease_risks,
+    calculate_time_horizon_projections,
+    get_transcarpathia_epidemiology_data,
+    get_non_pharmacological_guidance,
+    get_reimbursement_patient_guide
 )
 
 
@@ -28,6 +33,9 @@ def render_results_page():
         st.session_state['is_doctor_view'] = ("Для лікаря" in user_store['persp_selection'])
     if 'insurance_choice' in user_store:
         st.session_state['insurance_choice'] = user_store['insurance_choice']
+    if 'region_choice' in user_store:
+        st.session_state['region_choice'] = user_store['region_choice']
+        st.session_state['is_transcarpathia'] = ("Закарпатськ" in user_store['region_choice'])
 
     # Fallback default data if visited directly without calculator
     if not st.session_state.get('calculation_done', False):
@@ -68,6 +76,7 @@ def render_results_page():
     input_data = st.session_state['input_data']
     is_clinical_mode = st.session_state.get('is_clinical_mode', False)
     is_doctor_view = st.session_state.get('is_doctor_view', False)
+    is_transcarpathia = st.session_state.get('is_transcarpathia', False)
     insurance_choice = st.session_state.get('insurance_choice', "🏛️ Державна програма «Доступні ліки» (НСЗУ / 100% реімбурсація)")
     patient_info = st.session_state.get('patient_summary', {})
 
@@ -94,6 +103,9 @@ def render_results_page():
             </span>
             <span style="font-size:0.75rem; font-weight:700; padding:0.25rem 0.65rem; border-radius:6px; background:#F8FAFC; color:#475569; border:1px solid #CBD5E1;">
                 {'🩺 Режим лікаря' if is_doctor_view else '👤 Режим пацієнта'}
+            </span>
+            <span style="font-size:0.75rem; font-weight:700; padding:0.25rem 0.65rem; border-radius:6px; background:{'#FEF3C7' if is_transcarpathia else '#F8FAFC'}; color:{'#92400E' if is_transcarpathia else '#475569'}; border:1px solid {'#FCD34D' if is_transcarpathia else '#CBD5E1'};">
+                {'🏔️ Закарпаття (+15%)' if is_transcarpathia else '🇺🇦 Україна'}
             </span>
         </div>
         """)
@@ -331,6 +343,13 @@ def render_results_page():
     patient_info['insurance_covered_pct'] = ins['covered_pct']
     patient_info['insurance_plan_desc'] = ins['desc']
 
+    # ── РОЗРАХУНОК ДИФЕРЕНЦІАЦІЇ ТА РЕГІОНАЛЬНИХ ДАНИХ (Вимоги проф. Міци О.В.) ──
+    subdisease_risks = calculate_subdisease_risks(input_data, prob, is_clinical_mode, is_transcarpathia)
+    time_horizons = calculate_time_horizon_projections(prob, sim_new_prob)
+    non_pharm_guide = get_non_pharmacological_guidance(input_data, is_clinical_mode)
+    reimburse_guide = get_reimbursement_patient_guide()
+    transcarpathia_data = get_transcarpathia_epidemiology_data()
+
     # PDF Report generator function
     def generate_pdf_report_bytes():
         buf = pdf_generator.build_clinical_report_pdf(
@@ -345,16 +364,20 @@ def render_results_page():
             opt_prob=opt_prob,
             delta_total=delta_total,
             candidate_actions=candidate_actions,
-            sim_patient_data=patient_info
+            sim_patient_data=patient_info,
+            subdisease_risks=subdisease_risks,
+            time_horizons=time_horizons
         )
         return buf.getvalue()
 
-    # 4 CLINICAL TABS
-    res_tab1, res_tab2, res_tab3, res_tab4 = st.tabs([
-        "🔍 Фактори ризику (SHAP & Профіль)",
-        "⚡ Що-якщо? (What-If Симулятор)",
-        "💊 План терапії & Фармакоекономіка",
-        "📄 Офіційний висновок (PDF)"
+    # 6 КЛІНІЧНО-АНАЛІТИЧНИХ ВКЛАДОК
+    res_tab1, res_tab2, res_tab3, res_tab4, res_tab5, res_tab6 = st.tabs([
+        "🔍 SHAP & Профіль",
+        "🫀 5 Нозологій & Горизонти",
+        "⚡ Що-якщо? (What-If)",
+        "💊 План терапії & Ліки",
+        "🏔️ Регіон (Закарпаття)",
+        "📄 Висновок (PDF)"
     ])
 
     # ── TAB 1: SHAP & HEALTH RADAR ──
@@ -417,8 +440,94 @@ def render_results_page():
             else:
                 st.caption("Захисні фактори в межах середніх значень.")
 
-    # ── TAB 2: WHAT-IF SIMULATOR ──
+    # ── TAB 2: 5 SUB-DISEASES & TIME HORIZONS ──
     with res_tab2:
+        st.markdown("##### 🫀 Диференційована класифікація кардіоваскулярних патологій (МКХ-10):")
+        st.caption("Декомпозиція загального кардіоваскулярного ризику за 5 окремими клінічними класами згідно з протоколами МОЗ України та ESC 2024:")
+
+        for key, dis in subdisease_risks.items():
+            d_p = dis['prob']
+            d_clr = dis['color']
+            d_badge_bg = "#FEF2F2" if d_p >= 0.35 else ("#FFFBEB" if d_p >= 0.18 else "#ECFDF5")
+            d_cat = "Високий ризик" if d_p >= 0.35 else ("Помірний ризик" if d_p >= 0.18 else "Низький ризик")
+
+            render_html(f"""
+            <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-left:5px solid {d_clr}; border-radius:10px; padding:0.8rem 1rem; margin-bottom:0.6rem; box-shadow:0 1px 3px rgba(0,0,0,0.02);">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:0.4rem;">
+                    <div>
+                        <span style="font-size:0.72rem; font-weight:800; color:#2563EB; background:#EFF6FF; border:1px solid #BFDBFE; padding:0.15rem 0.5rem; border-radius:4px;">
+                            МКХ-10: {dis['code']}
+                        </span>
+                        <div style="font-size:0.95rem; font-weight:800; color:#1E293B; margin-top:0.25rem;">
+                            {dis['name']}
+                        </div>
+                        <div style="font-size:0.8rem; color:#475569; margin-top:0.15rem; line-height:1.45;">
+                            {dis['desc']}
+                        </div>
+                        <div style="font-size:0.75rem; color:#64748B; margin-top:0.35rem;">
+                            <b>Ключові патогенетичні фактори:</b> {dis['drivers']}
+                        </div>
+                    </div>
+                    <div style="text-align:right; min-width:115px;">
+                        <span style="font-size:0.72rem; font-weight:700; color:{d_clr}; background:{d_badge_bg}; padding:0.2rem 0.6rem; border-radius:6px; border:1px solid {d_clr}33;">
+                            ● {d_cat}
+                        </span>
+                        <div style="font-size:1.6rem; font-weight:800; color:{d_clr}; line-height:1.2; margin-top:0.2rem;">
+                            {d_p:.1%}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            """)
+
+        st.markdown("<div style='height:0.8rem;'></div>", unsafe_allow_html=True)
+        st.markdown("##### ⏳ Прогнозний часовий горизонт розвитку ускладнень:")
+        st.caption("Математичне моделювання динаміки захворювання за часовими інтервалами (поточна траєкторія vs активне терапевтичне втручання):")
+
+        c_h1, c_h2, c_h3 = st.columns(3)
+        h_cols = [c_h1, c_h2, c_h3]
+        for col, (h_key, h_info) in zip(h_cols, time_horizons.items()):
+            cur_v = h_info['current']
+            opt_v = h_info['optimized']
+            delta_h = cur_v - opt_v
+            with col:
+                render_html(f"""
+                <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:12px; padding:0.9rem; text-align:center; height:100%;">
+                    <div style="font-size:0.75rem; font-weight:700; color:#2563EB; text-transform:uppercase;">
+                        {h_info['title']}
+                    </div>
+                    <div style="display:flex; justify-content:center; align-items:baseline; gap:0.5rem; margin-top:0.4rem;">
+                        <div>
+                            <div style="font-size:0.68rem; color:#64748B;">Поточний:</div>
+                            <div style="font-size:1.35rem; font-weight:800; color:#DC2626;">{cur_v:.1%}</div>
+                        </div>
+                        <div style="font-size:1.1rem; color:#94A3B8;">➔</div>
+                        <div>
+                            <div style="font-size:0.68rem; color:#059669;">Оптимум:</div>
+                            <div style="font-size:1.35rem; font-weight:800; color:#059669;">{opt_v:.1%}</div>
+                        </div>
+                    </div>
+                    <div style="font-size:0.72rem; font-weight:700; color:#059669; margin-top:0.3rem;">
+                        Потенціал зниження: -{delta_h*100:.1f}%
+                    </div>
+                    <div style="font-size:0.75rem; color:#475569; margin-top:0.45rem; line-height:1.4; text-align:left;">
+                        {h_info['desc']}
+                    </div>
+                </div>
+                """)
+
+        st.markdown("<div style='height:0.8rem;'></div>", unsafe_allow_html=True)
+        render_html("""
+        <div style="background:#EFF6FF; border:1px solid #BFDBFE; border-radius:10px; padding:0.85rem 1rem; font-size:0.82rem; color:#1E3A8A; line-height:1.55;">
+            <b>🔗 Взаємозв'язки та патофізіологічні ланцюги (Аналіз коморбідності):</b><br>
+            • <b>Аритмії та Інсульт:</b> Фібриляція передсердь збільшує ризик кардіоемболічного інсульту у <b>5 разів</b> внаслідок стазу крові у вушку лівого передсердя.<br>
+            • <b>Гіпертензія та ІХС:</b> САТ &gt;140 мм рт. ст. спричиняє гіпертрофію лівого шлуночка та ендотеліальну дисфункцію, прискорюючи ріст нестабільних коронарних бляшок.<br>
+            • <b>Цукровий діабет та ХСН:</b> Поєднання діабетичної мікроангіопатії з гіпертензією підвищує ризик серцевої недостатності на <b>70%</b> (кардіоренальний синдром).
+        </div>
+        """)
+
+    # ── TAB 3: WHAT-IF SIMULATOR ──
+    with res_tab3:
         st.markdown("##### Контрфактичне моделювання рішень (What-If Симулятор):")
         st.caption("Інтерактивна симуляція втручань: оцінка персонального зниження серцево-судинного ризику.")
 
@@ -505,8 +614,8 @@ def render_results_page():
         else:
             st.success("Усі модифіковані фактори вже знаходяться в цільових фізіологічних межах.")
 
-    # ── TAB 3: THERAPY & PHARMACOECONOMICS ──
-    with res_tab3:
+    # ── TAB 4: THERAPY & PHARMACOECONOMICS ──
+    with res_tab4:
         if is_doctor_view:
             render_html("""
             <div class="audience-banner">
@@ -611,6 +720,58 @@ def render_results_page():
                 </div>
                 """)
 
+        # ── НЕМЕДИКАМЕНТОЗНІ ЗАХОДИ ЗАТРИМКИ РОЗВИТКУ ХВОРОБ (Вимога керівника) ──
+        st.markdown("<div style='height:0.8rem;'></div>", unsafe_allow_html=True)
+        st.markdown("##### 🌿 Немедикаментозні заходи затримки прогресування та оздоровлення:")
+        st.caption("Клінічно доведені методи зниження тиску, тонусу судин та кардіопротекції за настановами ESC 2024:")
+
+        c_nm1, c_nm2 = st.columns(2)
+        with c_nm1:
+            br_info = non_pharm_guide['breathing']
+            render_html(f"""
+            <div style="background:#F0FDF4; border:1px solid #BBF7D0; border-radius:12px; padding:0.95rem; height:100%;">
+                <div style="display:flex; align-items:center; gap:0.4rem;">
+                    <span style="font-size:1.15rem;">🫁</span>
+                    <b style="color:#166534; font-size:0.88rem;">{br_info['title']}</b>
+                </div>
+                <div style="font-size:0.77rem; color:#15803D; margin-top:0.35rem; line-height:1.45;">
+                    <b>Патофізіологія:</b> {br_info['mechanism']}
+                </div>
+                <div style="margin-top:0.45rem; background:#FFFFFF; border:1px solid #DCFCE7; border-radius:8px; padding:0.5rem 0.7rem; font-size:0.76rem; color:#334155; line-height:1.45;">
+                    {'<br>'.join(br_info['steps'])}
+                </div>
+                <div style="font-size:0.72rem; font-weight:700; color:#166534; margin-top:0.4rem;">
+                    ⏱️ Регулярність: {br_info['frequency']}
+                </div>
+            </div>
+            """)
+
+        with c_nm2:
+            ph_info = non_pharm_guide['physical']
+            phyto_info = non_pharm_guide['phytotherapy']
+            render_html(f"""
+            <div style="background:#EFF6FF; border:1px solid #BFDBFE; border-radius:12px; padding:0.95rem; height:100%;">
+                <div style="display:flex; align-items:center; gap:0.4rem;">
+                    <span style="font-size:1.15rem;">🏃</span>
+                    <b style="color:#1E40AF; font-size:0.88rem;">{ph_info['title']}</b>
+                </div>
+                <div style="font-size:0.77rem; color:#1D4ED8; margin-top:0.35rem; line-height:1.45;">
+                    <b>Цільова зона пульсу:</b> <span style="background:#DBEAFE; font-weight:800; padding:0.1rem 0.4rem; border-radius:4px;">{ph_info['target_hr_range']}</span> (за формулою Карвонена).
+                </div>
+                <ul style="font-size:0.76rem; color:#334155; margin-top:0.4rem; padding-left:1.1rem; line-height:1.45;">
+                    {''.join([f'<li>{r}</li>' for r in ph_info['recommendations'][1:]])}
+                </ul>
+                <div style="margin-top:0.45rem; padding-top:0.4rem; border-top:1px dashed #BFDBFE;">
+                    <b style="font-size:0.77rem; color:#1E40AF;">🌿 Рослинні кардіопротектори (фітотерапія):</b>
+                    <div style="font-size:0.74rem; color:#475569; margin-top:0.2rem; line-height:1.4;">
+                        • <b>Екстракт глоду (Crataegus):</b> поліпшує коронарний кровообіг.<br>
+                        • <b>Собача кропива (Пустирник):</b> м'яка седація та контроль тахікардії.<br>
+                        • <b>Омега-3 та Коензим Q10:</b> стабілізація ендотелію та енергозахист міокарда.
+                    </div>
+                </div>
+            </div>
+            """)
+
         # REIMBURSEMENT SAVINGS WIDGET
         st.markdown("<div style='height:0.8rem;'></div>", unsafe_allow_html=True)
         render_html(f"""
@@ -641,9 +802,30 @@ def render_results_page():
                     <div class="savings-big-number">~5 760 – 7 800 грн</div>
                 </div>
             </div>
-            <div style="margin-top:0.75rem; font-size:0.8rem; color:#475569; line-height:1.5;">
-                <b>Як отримати ліки безкоштовно у 3 прості кроки:</b><br>
-                1) Зверніться до сімейного лікаря ➔ 2) Отримайте СМС з номером е-рецепта ➔ 3) Отримайте ліки в будь-якій аптеці з наліпкою «Тут є Доступні ліки».
+
+            <div style="margin-top:0.9rem; padding-top:0.75rem; border-top:1px solid #E2E8F0;">
+                <b style="font-size:0.83rem; color:#1E293B;">Покроковий маршрут отримання ліків у 4 дії:</b>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:0.55rem; margin-top:0.5rem;">
+                    {''.join([f'''
+                    <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:8px; padding:0.6rem 0.75rem;">
+                        <div style="display:flex; align-items:center; gap:0.35rem;">
+                            <span style="background:#2563EB; color:#FFFFFF; font-size:0.68rem; font-weight:800; width:18px; height:18px; display:inline-flex; align-items:center; justify-content:center; border-radius:50%;">{s['step_num']}</span>
+                            <span style="font-size:0.9rem;">{s['icon']}</span>
+                            <b style="font-size:0.77rem; color:#1E293B;">Крок {s['step_num']}</b>
+                        </div>
+                        <div style="font-size:0.73rem; color:#475569; margin-top:0.3rem; line-height:1.4;">
+                            {s['desc']}
+                        </div>
+                    </div>
+                    ''' for s in reimburse_guide['steps']])}
+                </div>
+            </div>
+
+            <div style="margin-top:0.75rem; background:#ECFDF5; border:1px solid #A7F3D0; border-radius:8px; padding:0.65rem 0.85rem;">
+                <b style="font-size:0.78rem; color:#065F46;">💡 Важливе клінічне роз'яснення: Чи може кардіолог виписати е-рецепт?</b>
+                <div style="font-size:0.75rem; color:#047857; margin-top:0.2rem; line-height:1.45;">
+                    {reimburse_guide['cardiologist_faq']['answer']}
+                </div>
             </div>
         </div>
         """)
@@ -669,8 +851,71 @@ def render_results_page():
         </div>
         """)
 
-    # ── TAB 4: PDF REPORT ──
-    with res_tab4:
+    # ── TAB 5: REGIONAL TRANSCARPATHIA EPIDEMIOLOGY ──
+    with res_tab5:
+        st.markdown("##### 🏔️ Регіональна специфіка серцево-судинних патологій (Закарпатська область):")
+        st.caption("Аналіз епідеміологічних показників, ендемічних та географічних чинників Карпатського регіону (наукова пропозиція проф. Міци О.В.):")
+
+        c_reg_m1, c_reg_m2, c_reg_m3 = st.columns(3)
+        with c_reg_m1:
+            render_html(f"""
+            <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px; padding:0.8rem; text-align:center;">
+                <div style="font-size:0.7rem; color:#64748B; font-weight:700; text-transform:uppercase;">Поширеність ССЗ у дорослих:</div>
+                <div style="font-size:1.6rem; font-weight:800; color:#DC2626; margin-top:0.2rem;">{transcarpathia_data['cvd_prevalence_pct']}%</div>
+                <div style="font-size:0.7rem; color:#94A3B8;">один із найвищих в Україні</div>
+            </div>
+            """)
+        with c_reg_m2:
+            render_html(f"""
+            <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px; padding:0.8rem; text-align:center;">
+                <div style="font-size:0.7rem; color:#64748B; font-weight:700; text-transform:uppercase;">Артеріальна гіпертензія:</div>
+                <div style="font-size:1.6rem; font-weight:800; color:#D97706; margin-top:0.2rem;">{transcarpathia_data['hypertension_pct']}%</div>
+                <div style="font-size:0.7rem; color:#94A3B8;">кожен 3-й житель області</div>
+            </div>
+            """)
+        with c_reg_m3:
+            render_html(f"""
+            <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px; padding:0.8rem; text-align:center;">
+                <div style="font-size:0.7rem; color:#64748B; font-weight:700; text-transform:uppercase;">Захворюваність ХСК:</div>
+                <div style="font-size:1.6rem; font-weight:800; color:#2563EB; margin-top:0.2rem;">58.4 тис.</div>
+                <div style="font-size:0.7rem; color:#94A3B8;">на 100 тис. населення/рік</div>
+            </div>
+            """)
+
+        st.markdown("<div style='height:0.8rem;'></div>", unsafe_allow_html=True)
+        st.markdown("###### 🔍 4 ключові специфічні фактори ризику в Закарпатті:")
+        for rf in transcarpathia_data['risk_factors']:
+            render_html(f"""
+            <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-left:4px solid #2563EB; border-radius:8px; padding:0.65rem 0.85rem; margin-bottom:0.45rem;">
+                <div style="display:flex; align-items:center; gap:0.4rem;">
+                    <span style="font-size:1rem;">{rf['icon']}</span>
+                    <b style="color:#1E293B; font-size:0.85rem;">{rf['factor']}</b>
+                </div>
+                <div style="font-size:0.78rem; color:#475569; margin-top:0.2rem; line-height:1.45;">
+                    {rf['impact']}
+                </div>
+            </div>
+            """)
+
+        st.markdown("<div style='height:0.6rem;'></div>", unsafe_allow_html=True)
+        render_html(f"""
+        <div style="background:#FFFBEB; border:1px solid #FCD34D; border-radius:10px; padding:0.85rem 1rem; font-size:0.8rem; color:#92400E; line-height:1.55;">
+            <b>📍 Статус врахування регіонального фактора:</b><br>
+            {'✅ <b>Активовано для поточного пацієнта:</b> застосовано калібрувальний мультиплікатор Закарпатського регіону (1.15×) з урахуванням ендемічного йододефіциту та висотних барометричних коливань.' if is_transcarpathia else 'ℹ️ <b>Загальнонаціональний рівень:</b> пацієнт оцінюється за базовою загальноукраїнською популяційною моделлю. Для включення регіонального фактора оберіть «Закарпатська область» у калькуляторі.'}
+        </div>
+        """)
+
+        st.markdown("<div style='height:0.8rem;'></div>", unsafe_allow_html=True)
+        st.markdown("<b style='color:#1E293B; font-size:0.85rem;'>🏥 Провідні кардіологічні центри Закарпатської області:</b>", unsafe_allow_html=True)
+        for inst in transcarpathia_data['health_institutions']:
+            render_html(f"""
+            <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:6px; padding:0.45rem 0.75rem; margin-bottom:0.35rem; font-size:0.79rem; color:#334155;">
+                🏥 <b>{inst}</b>
+            </div>
+            """)
+
+    # ── TAB 6: PDF REPORT ──
+    with res_tab6:
         st.markdown("##### Офіційний медичний висновок (CDSS Clinical Summary):")
         st.caption("Згенерований протокол містить повний антропометричний профіль, оцінку ризику, факторний аналіз TreeSHAP та персоналізований план лікування.")
 

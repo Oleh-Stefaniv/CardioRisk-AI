@@ -125,7 +125,9 @@ def build_clinical_report_pdf(
     opt_prob: float,
     delta_total: float,
     candidate_actions: list,
-    sim_patient_data: dict = None
+    sim_patient_data: dict = None,
+    subdisease_risks: dict = None,
+    time_horizons: dict = None
 ) -> io.BytesIO:
     """
     Генерує повний медичний PDF-звіт на 2 сторінках у пам'яті.
@@ -489,6 +491,49 @@ def build_clinical_report_pdf(
             ('RIGHTPADDING', (0,0), (-1,-1), 6),
         ]))
         elements.append(t_sim)
+
+    # Диференціація конкретних нозологій та часові горизонти
+    if subdisease_risks:
+        elements.append(Spacer(1, 5))
+        elements.append(Paragraph("<b>Диференційований ризик за класами ССЗ (МКХ-10) та часові горизонти:</b>", body_bold))
+        sub_rows = [
+            [
+                Paragraph("<b>Клас патології (МКХ-10)</b>", body_bold),
+                Paragraph("<b>Ймовірність</b>", body_bold),
+                Paragraph("<b>Горизонт часу</b>", body_bold),
+                Paragraph("<b>Поточний</b>", body_bold),
+                Paragraph("<b>Цільовий</b>", body_bold)
+            ]
+        ]
+        d_items = list(subdisease_risks.values())
+        h_items = list(time_horizons.values()) if time_horizons else []
+        for i in range(max(len(d_items), len(h_items))):
+            d = d_items[i] if i < len(d_items) else None
+            h = h_items[i] if i < len(h_items) else None
+            d_name = f"{d['short_name']} ({d['code']})" if d else "—"
+            d_val = f"<font color='{d['color']}'><b>{d['prob']:.1%}</b></font>" if d else "—"
+            h_name = h['title'].split('(')[0].strip() if h else "—"
+            h_cur = f"<b>{h['current']:.1%}</b>" if h else "—"
+            h_opt = f"<font color='#059669'><b>{h['optimized']:.1%}</b></font>" if h else "—"
+            sub_rows.append([
+                Paragraph(d_name, body_style),
+                Paragraph(d_val, body_style),
+                Paragraph(h_name, body_style),
+                Paragraph(h_cur, body_style),
+                Paragraph(h_opt, body_style)
+            ])
+        t_sub = Table(sub_rows, colWidths=[175, 75, 125, 74, 74])
+        t_sub.setStyle(TableStyle([
+            ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#F1F5F9')),
+            ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+            ('INNERGRID', (0,0), (-1,-1), 0.5, colors.HexColor('#E2E8F0')),
+            ('BOX', (0,0), (-1,-1), 0.8, colors.HexColor('#CBD5E1')),
+            ('TOPPADDING', (0,0), (-1,-1), 2),
+            ('BOTTOMPADDING', (0,0), (-1,-1), 2),
+            ('LEFTPADDING', (0,0), (-1,-1), 4),
+            ('RIGHTPADDING', (0,0), (-1,-1), 4),
+        ]))
+        elements.append(t_sub)
 
     # 6. Секція 5: Адресні клінічні рекомендації
     elements.append(Spacer(1, 6))
