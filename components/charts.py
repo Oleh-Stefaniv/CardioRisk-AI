@@ -48,7 +48,9 @@ def calculate_radar_scores(input_row, is_clinical):
         chol_score = 45.0 if input_row['HighChol'].iloc[0] == 1 else 95.0
         gluc_score = 40.0 if input_row['Diabetes'].iloc[0] == 1 else 95.0
         bmi = float(input_row['BMI'].iloc[0])
-        if bmi < 25.0: bmi_score = 95.0
+        if bmi < 16.5: bmi_score = 45.0
+        elif bmi < 18.5: bmi_score = 65.0
+        elif bmi < 25.0: bmi_score = 95.0
         elif bmi < 27.5: bmi_score = 75.0
         elif bmi < 30.0: bmi_score = 60.0
         else: bmi_score = 35.0
@@ -59,25 +61,35 @@ def calculate_radar_scores(input_row, is_clinical):
     else:
         sbp = float(input_row['ap_hi'].iloc[0])
         dbp = float(input_row['ap_lo'].iloc[0])
-        if sbp < 120 and dbp < 80: bp_score = 98.0
+        if sbp < 95 or dbp < 58: bp_score = 38.0
+        elif sbp < 105 or dbp < 65: bp_score = 65.0
+        elif sbp < 125 and dbp < 80: bp_score = 98.0
         elif sbp < 130 and dbp < 85: bp_score = 85.0
         elif sbp < 140 and dbp < 90: bp_score = 65.0
         else: bp_score = 35.0
 
         ldl = float(input_row['ldl_chol'].iloc[0])
-        if ldl < 1.8: chol_score = 98.0
+        tc = float(input_row['tot_chol'].iloc[0])
+        hdl = float(input_row['hdl_chol'].iloc[0])
+        if tc < 3.2 or ldl < 0.9: chol_score = 55.0
+        elif tc < 3.5 or hdl > 2.5 or hdl < 1.0: chol_score = 65.0
+        elif ldl < 1.8: chol_score = 98.0
         elif ldl < 2.6: chol_score = 80.0
         elif ldl < 3.0: chol_score = 60.0
         else: chol_score = 35.0
 
         glu = float(input_row['glucose_fasting'].iloc[0])
         hba = float(input_row['hba1c'].iloc[0])
-        if glu < 5.6 and hba < 5.7: gluc_score = 98.0
+        if glu < 3.6 or hba < 4.4: gluc_score = 40.0
+        elif glu < 4.0 or hba < 4.8: gluc_score = 68.0
+        elif glu < 5.6 and hba < 5.7: gluc_score = 98.0
         elif glu < 6.5 and hba < 6.0: gluc_score = 70.0
         else: gluc_score = 35.0
 
         bmi = float(input_row['BMI'].iloc[0])
-        if bmi < 25.0: bmi_score = 95.0
+        if bmi < 16.5: bmi_score = 42.0
+        elif bmi < 18.5: bmi_score = 65.0
+        elif bmi < 25.0: bmi_score = 95.0
         elif bmi < 27.5: bmi_score = 75.0
         elif bmi < 30.0: bmi_score = 60.0
         else: bmi_score = 35.0
@@ -226,3 +238,137 @@ def create_whatif_comparison_chart(prob, sim_new_prob):
         font=dict(family='Plus Jakarta Sans, sans-serif')
     )
     return fig, p_diff, rel_diff
+
+
+def format_feature_label_with_value(feat_key: str, ua_name: str, val: float) -> str:
+    """Формує зрозумілий підпис параметра з реальним клінічним значенням для графіків і PDF."""
+    v = float(val)
+    if feat_key == 'age_years':
+        return f"Вік ({int(round(v))} р.)"
+    if feat_key == 'gender_male':
+        return f"Стать ({'Чоловік' if v >= 0.5 else 'Жінка'})"
+    if feat_key == 'height':
+        return f"Зріст ({int(round(v))} см)"
+    if feat_key == 'weight':
+        return f"Маса тіла ({v:.1f} кг)"
+    if feat_key == 'BMI':
+        return f"ІМТ ({v:.1f} кг/м²)"
+    if feat_key == 'ap_hi':
+        return f"Систолічний тиск ({int(round(v))} мм рт. ст.)"
+    if feat_key == 'ap_lo':
+        return f"Діастолічний тиск ({int(round(v))} мм рт. ст.)"
+    if feat_key == 'pulse_pressure':
+        return f"Пульсовий тиск ({int(round(v))} мм рт. ст.)"
+    if feat_key == 'heart_rate':
+        return f"Пульс у спокої ({int(round(v))} уд/хв)"
+    if feat_key == 'bp_meds':
+        return f"Гіпотензивні ліки ({'Приймає' if v >= 0.5 else 'Без ліків'})"
+    if feat_key == 'tot_chol':
+        return f"Заг. холестерин ({v:.2f} ммоль/л)"
+    if feat_key == 'ldl_chol':
+        return f"ЛПНЩ «поганий» ({v:.2f} ммоль/л)"
+    if feat_key == 'hdl_chol':
+        return f"ЛПВЩ «хороший» ({v:.2f} ммоль/л)"
+    if feat_key == 'triglycerides':
+        return f"Тригліцериди ({v:.2f} ммоль/л)"
+    if feat_key == 'glucose_fasting':
+        return f"Глюкоза натще ({v:.1f} ммоль/л)"
+    if feat_key == 'hba1c':
+        return f"Глікований HbA1c ({v:.1f}%)"
+    if feat_key == 'cigs_per_day':
+        return f"Куріння ({f'{int(round(v))} сиг./добу' if v > 0 else 'Не палить'})"
+    if feat_key == 'alcohol_status':
+        return f"Алкоголь ({'Надмірно' if v >= 0.5 else 'Помірно / ні'})"
+    if feat_key in ('physical_activity', 'PhysActivity'):
+        return f"Активність ({'≥150 хв/тижд' if v >= 0.5 else 'Гіподинамія'})"
+    if feat_key == 'resting_ecg':
+        ecg_map = {0: "Норма", 1: "ST-T зміни", 2: "Гіпертрофія ЛШ"}
+        return f"ЕКГ спокою ({ecg_map.get(int(round(v)), 'Норма')})"
+    if feat_key == 'chest_pain_type':
+        cp_map = {0: "Без болю", 1: "Неангінальний біль", 2: "Атипова стенок.", 3: "Стенокардія"}
+        return f"Біль за грудиною ({cp_map.get(int(round(v)), 'Без болю')})"
+    if feat_key == 'egfr_renal':
+        return f"Нирки ШКФ ({int(round(v))} мл/хв)"
+    if feat_key in ('family_history', 'FamilyHistory'):
+        return f"Сімейний анамнез ({'Є' if v >= 0.5 else 'Немає'})"
+    if feat_key == 'HighBP':
+        return f"Підвищений АТ ({'Так' if v >= 0.5 else 'Ні'})"
+    if feat_key == 'HighChol':
+        return f"Холестерин ({'Підвищений' if v >= 0.5 else 'Норма'})"
+    if feat_key == 'Diabetes':
+        return f"Діабет ({'Так' if v >= 0.5 else 'Ні'})"
+    if feat_key == 'Smoker':
+        return f"Куріння ({'Так' if v >= 0.5 else 'Ні'})"
+    if feat_key == 'Alcohol':
+        return f"Алкоголь ({'Надмірно' if v >= 0.5 else 'Ні'})"
+    return f"{ua_name} ({v:g})"
+
+
+def create_shap_bar_chart(factors, translations, max_display=8):
+    """Інтерактивний двонаправлений графік впливу клінічних факторів (TreeSHAP) у стилі UI."""
+    sorted_factors = sorted(factors, key=lambda x: abs(float(x[1])), reverse=True)[:max_display]
+    # Найсильніший фактор зверху
+    items = list(reversed(sorted_factors))
+
+    labels = [
+        format_feature_label_with_value(f_key, translations.get(f_key, f_key), f_val)
+        for f_key, _, f_val in items
+    ]
+    vals = [float(s_v) for _, s_v, _ in items]
+    bar_colors = ['#EF4444' if v > 0 else '#2563EB' for v in vals]
+    line_colors = ['#DC2626' if v > 0 else '#1D4ED8' for v in vals]
+    val_texts = [f"+{v:.2f}" if v > 0 else f"{v:.2f}" for v in vals]
+    hover_dirs = [
+        "Підвищує оцінений ризик" if v > 0 else "Знижує оцінений ризик (захисний фактор)"
+        for v in vals
+    ]
+
+    max_abs = max([abs(v) for v in vals] + [0.15])
+    x_pad = max_abs * 0.28
+
+    fig = go.Figure(
+        go.Bar(
+            x=vals,
+            y=labels,
+            orientation='h',
+            marker=dict(
+                color=bar_colors,
+                line=dict(color=line_colors, width=1),
+                opacity=0.92,
+            ),
+            text=val_texts,
+            textposition='outside',
+            textfont=dict(size=11, color='#1E293B', family='JetBrains Mono, Plus Jakarta Sans'),
+            cliponaxis=False,
+            customdata=hover_dirs,
+            hovertemplate="<b>%{y}</b><br>Внесок TreeSHAP: <b>%{text}</b><br>%{customdata}<extra></extra>",
+        )
+    )
+
+    fig.add_vline(x=0, line_width=1.4, line_color='#64748B')
+
+    fig.update_layout(
+        height=345,
+        margin=dict(l=12, r=42, t=18, b=34),
+        paper_bgcolor='rgba(0,0,0,0)',
+        plot_bgcolor='#FFFFFF',
+        font=dict(family='Plus Jakarta Sans, sans-serif', color='#334155'),
+        xaxis=dict(
+            range=[-(max_abs + x_pad), max_abs + x_pad],
+            zeroline=False,
+            gridcolor='#F1F5F9',
+            tickfont=dict(size=10, color='#64748B'),
+            title=dict(
+                text='← Знижує ризик (захист)  |  Вплив фактора  |  Підвищує ризик →',
+                font=dict(size=10.5, color='#64748B'),
+                standoff=8,
+            ),
+        ),
+        yaxis=dict(
+            tickfont=dict(size=11.5, color='#1E293B'),
+            automargin=True,
+        ),
+        bargap=0.32,
+        showlegend=False,
+    )
+    return fig

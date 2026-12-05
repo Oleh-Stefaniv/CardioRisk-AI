@@ -14,7 +14,7 @@ def render_navbar(current_page="home"):
             <div style="display:flex; align-items:center; gap:0.8rem;">
                 <div style="font-size:2.2rem; line-height:1; filter: drop-shadow(0 2px 8px rgba(220,38,38,0.25));">🫀</div>
                 <div>
-                    <div class="nav-brand-title">CardioRisk AI <span class="pulse-badge"><span class="pulse-dot"></span> CDSS</span></div>
+                    <div class="nav-brand-title">CardioRisk</div>
                     <div class="nav-brand-subtitle">Інтелектуальна система оцінки кардіоваскулярного ризику</div>
                 </div>
             </div>
@@ -28,10 +28,10 @@ def render_footer():
     render_html("""
     <div class="footer-container">
         <div style="font-weight:700; color:#64748B; font-size:0.86rem; margin-bottom:0.3rem;">
-            🫀 CardioRisk AI · Клінічна система підтримки рішень (CDSS)
+            🫀 CardioRisk · Клінічна система підтримки рішень (CDSS)
         </div>
-        Система розроблена відповідно до міжнародних клінічних настанов ESC / AHA / ВООЗ на базі мультицентрової когорти понад 429 000 пацієнтів.<br>
+        Система розроблена відповідно до міжнародних клінічних настанов ESC / AHA / ВООЗ на клінічній когорті 78 899 пацієнтів (3 бази) із XAI-бенчмарком на 253 680 записах BRFSS.<br>
         Використовує моделі машинного навчання з повною інтерпретованістю рішень (XGBoost + TreeSHAP).<br>
-        <span style="color:#94A3B8;">Конфіденційно. Інформація призначена для консультативних та скринінгових цілей і не замінює очного огляду лікаря.</span>
+        <span style="color:#94A3B8;">Конфіденційно. Інформація призначена для консультативних цілей і не замінює очного огляду лікаря.</span>
     </div>
     """)

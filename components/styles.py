@@ -155,7 +155,8 @@ header, header[data-testid="stHeader"], [data-testid="stHeader"],
     color: #334155 !important;
     font-weight: 500;
     max-width: 650px;
-    margin: 0 auto 2rem;
+    margin: 0 auto 2rem !important;
+    text-align: center !important;
     line-height: 1.6;
 }
 
@@ -639,12 +640,323 @@ h1, h2, h3, h4, h5, h6 {
     border-radius: 10px !important;
     background: #FFFFFF !important;
 }
+
+/* ── WORKSPACE ПАНЕЛІ КЕРУВАННЯ (WHAT-IF ТА ПЛАН ТЕРАПІЇ) ── */
+.st-key-whatif_controls_shell,
+.st-key-tab4_therapy_shell {
+    background: linear-gradient(180deg, #F4F7FB 0%, #EDF2F9 100%) !important;
+    border: 1px solid #CBD5E1 !important;
+    border-radius: 18px !important;
+    padding: 1.2rem 1.3rem !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 4px 14px rgba(15, 23, 42, 0.04) !important;
+    margin-top: 0.4rem !important;
+}
+
+.st-key-whatif_controls_shell [data-testid="stWidgetLabel"] p,
+.st-key-tab4_therapy_shell [data-testid="stWidgetLabel"] p {
+    font-size: 0.81rem !important;
+    font-weight: 700 !important;
+    color: #1E293B !important;
+    margin-bottom: 0.2rem !important;
+    line-height: 1.25 !important;
+}
+
+.st-key-whatif_controls_shell [data-testid="stSlider"],
+.st-key-tab4_therapy_shell [data-testid="stSlider"] {
+    margin-bottom: 0.35rem !important;
+    padding: 0.45rem 0.65rem 0.35rem 0.65rem !important;
+    background: #F8FAFC !important;
+    border: 1px solid #E2E8F0 !important;
+    border-radius: 10px !important;
+}
+
+.st-key-whatif_controls_shell [data-testid="stCheckbox"],
+.st-key-tab4_therapy_shell [data-testid="stCheckbox"] {
+    background: #F8FAFC !important;
+    border: 1px solid #E2E8F0 !important;
+    border-radius: 10px !important;
+    padding: 0.32rem 0.6rem !important;
+    margin-bottom: 0.35rem !important;
+    transition: border-color 0.18s ease, background-color 0.18s ease !important;
+}
+.st-key-whatif_controls_shell [data-testid="stCheckbox"]:hover,
+.st-key-tab4_therapy_shell [data-testid="stCheckbox"]:hover {
+    border-color: #93C5FD !important;
+    background: #F0F7FF !important;
+}
+.st-key-whatif_controls_shell [data-testid="stCheckbox"]:has(input:checked),
+.st-key-tab4_therapy_shell [data-testid="stCheckbox"]:has(input:checked) {
+    background: #EFF6FF !important;
+    border-color: #BFDBFE !important;
+}
+.st-key-whatif_controls_shell [data-testid="stCheckbox"] label span,
+.st-key-tab4_therapy_shell [data-testid="stCheckbox"] label span {
+    font-size: 0.81rem !important;
+    font-weight: 700 !important;
+    white-space: normal !important;
+    line-height: 1.3 !important;
+}
+
+.therapy-table-wrap {
+    width: 100%;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+    margin-top: 0.35rem;
+}
+table.therapy-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.79rem;
+    color: #1E293B;
+}
+table.therapy-table th {
+    background: #F8FAFC;
+    color: #475569;
+    font-weight: 800;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    text-align: left;
+    padding: 0.6rem 0.65rem;
+    border-bottom: 1.5px solid #CBD5E1;
+}
+table.therapy-table td {
+    padding: 0.58rem 0.65rem;
+    border-bottom: 1px solid #E2E8F0;
+    vertical-align: middle;
+    line-height: 1.35;
+}
+table.therapy-table tr:last-child td {
+    border-bottom: none;
+    background: #F1F5F9;
+    font-weight: 800;
+    border-top: 1.5px solid #CBD5E1;
+}
+.reimb-pill {
+    display: inline-block;
+    padding: 0.16rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    border: 1px solid;
+}
+
+.st-key-whatif_controls_shell [data-testid="stMarkdownContainer"]:has(> div),
+.st-key-tab4_therapy_shell [data-testid="stMarkdownContainer"]:has(> div),
+.st-key-tab1_profile_card [data-testid="stMarkdownContainer"]:has(> div) {
+    margin-bottom: 0 !important;
+}
+
+.st-key-whatif_card_hemo,
+.st-key-whatif_card_lipid,
+.st-key-whatif_card_glyc,
+.st-key-whatif_card_life,
+.st-key-whatif_card_scr_1,
+.st-key-whatif_card_scr_2,
+.st-key-whatif_card_scr_3,
+.st-key-tab4_cov_card,
+.st-key-tab4_dur_card,
+.st-key-tab4_opt_card,
+.st-key-tab1_profile_card,
+.st-key-tab1_radar_card,
+.st-key-tab1_drivers_card {
+    background: #FFFFFF !important;
+    border: 1px solid #CBD5E1 !important;
+    border-radius: 14px !important;
+    padding: 1rem 1.1rem 1.15rem 1.1rem !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
+}
+
+.st-key-tab1_profile_card {
+    border-top: 4px solid #2563EB !important;
+    background: #F8FAFC !important;
+}
+.st-key-tab1_radar_card {
+    border-top: 4px solid #059669 !important;
+}
+.st-key-tab1_drivers_card {
+    border-top: 4px solid #6366F1 !important;
+}
+
+.st-key-whatif_card_hemo,
+.st-key-whatif_card_scr_1 {
+    border-top: 4px solid #E11D48 !important;
+}
+.st-key-whatif_card_lipid,
+.st-key-whatif_card_scr_2 {
+    border-top: 4px solid #6366F1 !important;
+}
+.st-key-whatif_card_glyc,
+.st-key-tab4_opt_card {
+    border-top: 4px solid #D97706 !important;
+}
+.st-key-whatif_card_life,
+.st-key-whatif_card_scr_3,
+.st-key-tab4_dur_card {
+    border-top: 4px solid #059669 !important;
+}
+.st-key-tab4_cov_card {
+    border-top: 4px solid #2563EB !important;
+}
+
+.whatif-domain-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding: 0.45rem 0.7rem;
+    border-radius: 10px;
+    margin-bottom: 0;
+    border: 1px solid;
+}
+.whatif-domain-title {
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: #0F172A;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+.whatif-domain-tag {
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 0.16rem 0.5rem;
+    border-radius: 999px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+.whatif-sublabel {
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #64748B;
+    margin: 0.15rem 0 0 0;
+    padding-left: 0.1rem;
+}
+.whatif-live-strip {
+    border-radius: 9px;
+    padding: 0.45rem 0.75rem;
+    font-size: 0.77rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    border: 1px solid;
+    margin-top: 0.15rem;
+    margin-bottom: 0;
+}
+
+.st-key-whatif_controls_shell [data-testid="stSlider"] [role="group"] > div::after {
+    content: "";
+    position: absolute;
+    left: var(--whatif-base-left, 0%);
+    display: var(--whatif-tick-disp, none);
+    top: 50%;
+    width: 2.5px;
+    height: 12px;
+    background: #0F172A;
+    border-radius: 2px;
+    transform: translate(-50%, -50%);
+    z-index: 1;
+    pointer-events: none;
+}
 </style>
 """, unsafe_allow_html=True)
 
-    # Force Light Theme on Root Document via JavaScript
+    # Force Light Theme on Root Document & live-sync What-If slider delta tracks via JavaScript
     components.html("""
 <script>
+function syncWhatIfSliders(rootDoc) {
+    try {
+        const shell = rootDoc.querySelector('.st-key-whatif_controls_shell');
+        if (!shell) return;
+        const view = rootDoc.defaultView || window.parent;
+        shell.querySelectorAll('[class*="st-key-res_"]').forEach(container => {
+            const sliderEl = container.querySelector('[data-testid="stSlider"]');
+            if (!sliderEl) return;
+            const baseRaw = view.getComputedStyle(container).getPropertyValue('--whatif-base-pct').trim();
+            if (!baseRaw) return;
+            const basePct = parseFloat(baseRaw);
+            const grp = sliderEl.querySelector('[role="group"]');
+            if (!grp) return;
+            const wrap = grp.firstElementChild;
+            if (!wrap) return;
+            const track = wrap.children[0];
+            const thumb = wrap.children[1];
+            if (!track || !thumb) return;
+            const curRaw = thumb.style.left;
+            if (!curRaw || !curRaw.endsWith('%')) return;
+            const curPct = parseFloat(curRaw);
+            if (Number.isNaN(basePct) || Number.isNaN(curPct)) return;
+
+            const isDis = grp.getAttribute('data-disabled') === 'true';
+            const stateSig = `${basePct.toFixed(3)}|${curPct.toFixed(3)}|${isDis}`;
+            if (track.dataset.wiSig === stateSig) return;
+            track.dataset.wiSig = stateSig;
+
+            const valEl = thumb.querySelector('[data-testid="stSliderThumbValue"]');
+            const diff = curPct - basePct;
+            const cS = `${curPct.toFixed(4)}%`;
+
+            if (Math.abs(diff) < 0.2) {
+                container.style.removeProperty('--whatif-base-left');
+                container.style.setProperty('--whatif-tick-disp', 'none');
+                const baseNeutral = 'rgba(49, 51, 63, 0.16)';
+                const baseTrackBg = isDis
+                    ? baseNeutral
+                    : `linear-gradient(to right, #2563EB 0%, #2563EB ${cS}, ${baseNeutral} ${cS}, ${baseNeutral} 100%)`;
+                const baseThumbClr = isDis ? '#94A3B8' : '#2563EB';
+                const baseValClr = isDis ? '#94A3B8' : '#2563EB';
+                track.style.setProperty('background', baseTrackBg, 'important');
+                track.style.setProperty('height', '4px', 'important');
+                track.style.setProperty('border-radius', '999px', 'important');
+                thumb.style.setProperty('background-color', baseThumbClr, 'important');
+                thumb.style.setProperty('width', '12px', 'important');
+                thumb.style.setProperty('height', '12px', 'important');
+                thumb.style.setProperty('box-shadow', 'none', 'important');
+                thumb.style.setProperty('z-index', '2', 'important');
+                if (valEl) {
+                    valEl.style.setProperty('color', baseValClr, 'important');
+                    valEl.style.setProperty('font-weight', '400', 'important');
+                }
+                return;
+            }
+
+            container.style.setProperty('--whatif-base-left', `${basePct.toFixed(4)}%`);
+            container.style.setProperty('--whatif-tick-disp', 'block');
+            const blue = isDis ? '#94A3B8' : '#2563EB';
+            const accent = diff > 0 ? (isDis ? '#22C55E' : '#16A34A') : (isDis ? '#EF4444' : '#DC2626');
+            const thumbClr = diff > 0 ? (isDis ? '#4ADE80' : '#16A34A') : (isDis ? '#F87171' : '#DC2626');
+            const valClr = diff > 0 ? '#15803D' : '#DC2626';
+            const halo = isDis ? 'none' : (diff > 0 ? '0 0 0 3px rgba(22, 163, 74, 0.22)' : '0 0 0 3px rgba(220, 38, 38, 0.22)');
+            const neutral = 'rgba(49, 51, 63, 0.16)';
+            const bS = `${basePct.toFixed(4)}%`;
+            const grad = diff > 0
+                ? `linear-gradient(to right, ${blue} 0%, ${blue} ${bS}, ${accent} ${bS}, ${accent} ${cS}, ${neutral} ${cS}, ${neutral} 100%)`
+                : `linear-gradient(to right, ${blue} 0%, ${blue} ${cS}, ${accent} ${cS}, ${accent} ${bS}, ${neutral} ${bS}, ${neutral} 100%)`;
+
+            track.style.setProperty('background', grad, 'important');
+            track.style.setProperty('height', '5px', 'important');
+            track.style.setProperty('border-radius', '999px', 'important');
+            thumb.style.setProperty('background-color', thumbClr, 'important');
+            thumb.style.setProperty('width', '14px', 'important');
+            thumb.style.setProperty('height', '14px', 'important');
+            thumb.style.setProperty('box-shadow', halo, 'important');
+            thumb.style.setProperty('z-index', '2', 'important');
+            if (valEl) {
+                valEl.style.setProperty('color', valClr, 'important');
+                valEl.style.setProperty('font-weight', '700', 'important');
+            }
+        });
+    } catch (err) {}
+}
+
 function enforceLightTheme() {
     try {
         const rootDoc = window.parent.document;
@@ -664,14 +976,35 @@ function enforceLightTheme() {
         rootDoc.querySelectorAll('[data-testid="InputInstructions"]').forEach(el => el.style.setProperty('display', 'none', 'important'));
         rootDoc.querySelectorAll('[data-testid="stSidebar"], [data-testid="collapsedControl"]').forEach(el => el.style.setProperty('display', 'none', 'important'));
         rootDoc.querySelectorAll('[data-testid="stHeader"], header, [data-testid="stToolbar"]').forEach(el => el.style.setProperty('display', 'none', 'important'));
+        syncWhatIfSliders(rootDoc);
     } catch (err) {}
 }
 try {
-    enforceLightTheme();
     const rootDoc = window.parent.document;
-    const observer = new MutationObserver(enforceLightTheme);
-    observer.observe(rootDoc.body, { childList: true, subtree: true });
-    setInterval(enforceLightTheme, 300);
+    rootDoc._syncWhatIfSliders = () => syncWhatIfSliders(rootDoc);
+    enforceLightTheme();
+    if (!rootDoc._wiSliderListenersBound) {
+        rootDoc._wiSliderListenersBound = true;
+        const win = rootDoc.defaultView || window.parent;
+        const fastSync = () => {
+            if (rootDoc._syncWhatIfSliders) rootDoc._syncWhatIfSliders();
+            if (win && !rootDoc._wiRaf) {
+                rootDoc._wiRaf = win.requestAnimationFrame(() => {
+                    rootDoc._wiRaf = null;
+                    if (rootDoc._syncWhatIfSliders) rootDoc._syncWhatIfSliders();
+                });
+            }
+        };
+        rootDoc.addEventListener('pointermove', fastSync, { passive: true, capture: true });
+        rootDoc.addEventListener('input', fastSync, { passive: true, capture: true });
+        rootDoc.addEventListener('change', fastSync, { passive: true, capture: true });
+        rootDoc.addEventListener('pointerup', fastSync, { passive: true, capture: true });
+    }
+    const observer = new MutationObserver(() => {
+        enforceLightTheme();
+    });
+    observer.observe(rootDoc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'data-disabled'] });
+    setInterval(enforceLightTheme, 150);
 } catch(e) {}
 </script>
 """, height=0, width=0)

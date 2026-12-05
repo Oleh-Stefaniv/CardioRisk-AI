@@ -7,7 +7,7 @@ from components.navbar import render_footer
 # СИСТЕМНІ НАЛАШТУВАННЯ СТОРІНКИ (WIDE MEDICAL LAYOUT)
 # ==============================================================================
 st.set_page_config(
-    page_title="CardioRisk AI — Клінічна система оцінки кардіоваскулярного ризику",
+    page_title="CardioRisk — Клінічна система оцінки кардіоваскулярного ризику",
     page_icon="🫀",
     layout="wide",
     initial_sidebar_state="collapsed"
@@ -25,7 +25,7 @@ if not st.session_state.get('models_loaded', False):
 # ==============================================================================
 if 'user_store' not in st.session_state:
     st.session_state['user_store'] = {
-        'mode_selection': "🟢 Скринінг (12 ознак)",
+        'mode_selection': "🩺 Клініка (23 маркери)",
         'persp_selection': "👤 Для пацієнта",
         # Скринінг
         'scr_sex': "Жінка",
@@ -67,15 +67,14 @@ if 'user_store' not in st.session_state:
         'clin_alco': "Помірно або не вживаю",
         'clin_act': "Так",
         'clin_fam': "Ні",
-        'insurance_choice': "🏛️ Державна програма «Доступні ліки» (НСЗУ / 100% реімбурсація)"
+        'use_nszu_program': True,
+        'use_dms_insurance': False,
+        'dms_coverage_pct': 80
     }
 
-# Відновлення вибору режиму та аудиторії з URL (якщо сторінку оновлено в браузері)
+# Відновлення вибору режиму та аудиторії з URL (скринінг наразі прихований — активний клінічний режим)
 if 'mode' in st.query_params:
-    if st.query_params['mode'] == 'clinical':
-        st.session_state['user_store']['mode_selection'] = "🩺 Клініка (23 маркери)"
-    elif st.query_params['mode'] == 'screening':
-        st.session_state['user_store']['mode_selection'] = "🟢 Скринінг (12 ознак)"
+    st.session_state['user_store']['mode_selection'] = "🩺 Клініка (23 маркери)"
 
 if 'persp' in st.query_params:
     if st.query_params['persp'] == 'doctor':
@@ -89,8 +88,9 @@ if 'persp' in st.query_params:
 home_page = st.Page("pages/home.py", title="Головна", icon="🏠", default=True)
 calc_page = st.Page("pages/calculator.py", title="Калькулятор", icon="🧮")
 results_page = st.Page("pages/results.py", title="Результати", icon="📊")
+presentation_page = st.Page("pages/presentation.py", title="Презентація", icon="📑")
 
-pg = st.navigation([home_page, calc_page, results_page], position="hidden")
+pg = st.navigation([home_page, calc_page, results_page, presentation_page], position="hidden")
 
 # Отримуємо назву поточної активної сторінки
 try:
@@ -101,21 +101,21 @@ except Exception:
 # ==============================================================================
 # ГЛОБАЛЬНИЙ ХЕДЕР ТА НАВІГАЦІЙНА ПАНЕЛЬ
 # ==============================================================================
-col_brand, col_nav = st.columns([1.5, 1.3], gap="medium")
+col_brand, col_nav = st.columns([1.1, 1.7], gap="medium")
 
 with col_brand:
     render_html("""
     <div style="display:flex; align-items:center; gap:0.8rem; padding:0.3rem 0;">
         <div style="font-size:2.2rem; line-height:1; filter: drop-shadow(0 2px 8px rgba(220,38,38,0.25));">🫀</div>
         <div>
-            <div class="nav-brand-title">CardioRisk AI <span class="pulse-badge"><span class="pulse-dot"></span> CDSS</span></div>
+            <div class="nav-brand-title">CardioRisk</div>
             <div class="nav-brand-subtitle">Інтелектуальна система оцінки кардіоваскулярного ризику</div>
         </div>
     </div>
     """)
 
 with col_nav:
-    n1, n2, n3 = st.columns(3, gap="small")
+    n1, n2, n3, n4 = st.columns(4, gap="small")
     with n1:
         is_active_home = (current_title == "Головна")
         if st.button("🏠 Головна", type="primary" if is_active_home else "secondary", use_container_width=True, key="app_nav_home"):
@@ -128,6 +128,10 @@ with col_nav:
         is_active_res = (current_title == "Результати")
         if st.button("📊 Результати", type="primary" if is_active_res else "secondary", use_container_width=True, key="app_nav_res"):
             st.switch_page("pages/results.py")
+    with n4:
+        is_active_pres = (current_title == "Презентація")
+        if st.button("📑 Презентація", type="primary" if is_active_pres else "secondary", use_container_width=True, key="app_nav_pres"):
+            st.switch_page("pages/presentation.py")
 
 render_html("<hr style='margin:0.4rem 0 1.2rem 0; border:none; border-bottom:1px solid #E2E8F0;'>")
 
@@ -139,4 +143,5 @@ pg.run()
 # ==============================================================================
 # ГЛОБАЛЬНИЙ ФУТЕР
 # ==============================================================================
-render_footer()
+if current_title != "Презентація":
+    render_footer()

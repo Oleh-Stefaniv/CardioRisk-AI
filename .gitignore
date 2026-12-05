@@ -57,3 +57,9 @@ desktop.ini
 *.mkv
 *.mp3
 *.wav
+
+# Scratch files, debug dumps, redundant extracts & large archives
+scratch/
+results_dump.png
+presentation_extracted/
+Науково_дослідна_практика_Стефанів.zip

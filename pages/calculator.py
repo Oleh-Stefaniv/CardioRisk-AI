@@ -7,7 +7,7 @@ def render_calculator_page():
     # ── 1. СТІЙКЕ СХОВИЩЕ ДАНИХ (ПЕРСИСТЕНТНЕ МІЖ УСІМА СТОРІНКАМИ) ──
     if 'user_store' not in st.session_state:
         st.session_state['user_store'] = {
-            'mode_selection': "🟢 Скринінг (12 ознак)",
+            'mode_selection': "🩺 Клініка (23 маркери)",
             'persp_selection': "👤 Для пацієнта",
             # Скринінг
             'scr_sex': "Жінка",
@@ -49,7 +49,9 @@ def render_calculator_page():
             'clin_alco': "Помірно або не вживаю",
             'clin_act': "Так (≥150 хв/тиждень)",
             'clin_fam': "Ні",
-            'insurance_choice': "🏛️ Державна програма «Доступні ліки» (НСЗУ / 100% реімбурсація)"
+            'use_nszu_program': True,
+            'use_dms_insurance': False,
+            'dms_coverage_pct': 80
         }
     store = st.session_state['user_store']
 
@@ -58,8 +60,6 @@ def render_calculator_page():
         w_k = f"w_{k}"
         if w_k not in st.session_state:
             st.session_state[w_k] = v
-    if "w_insurance_profile" not in st.session_state and "insurance_choice" in store:
-        st.session_state["w_insurance_profile"] = store["insurance_choice"]
 
     # ── 2. НАВІГАЦІЙНИЙ РЯДОК ──
     col_nav1, col_nav2 = st.columns([1, 1])
@@ -75,26 +75,20 @@ def render_calculator_page():
 
     st.markdown("<div style='height:0.6rem;'></div>", unsafe_allow_html=True)
 
-    # ── 3. БЛОК ВИБОРУ РЕЖИМІВ ТА АУДИТОРІЇ ──
+    # ── 3. БЛОК ПРОТОКОЛУ ТА АУДИТОРІЇ (Скринінг прихований — активний клінічний аналіз) ──
     conf_c1, conf_c2 = st.columns(2, gap="medium")
     with conf_c1:
-        st.markdown("<div style='font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:#475569; margin-bottom:0.35rem;'>1. Рівень діагностики:</div>", unsafe_allow_html=True)
-        mode_opts = ["🟢 Скринінг (12 ознак)", "🩺 Клініка (23 маркери)"]
-        mode_idx = mode_opts.index(store['mode_selection']) if store['mode_selection'] in mode_opts else 0
-        if "w_mode_selection" not in st.session_state:
-            st.session_state["w_mode_selection"] = store['mode_selection']
-        mode_selection = st.radio(
-            "Рівень діагностики:",
-            options=mode_opts,
-            index=mode_idx,
-            horizontal=True,
-            key="w_mode_selection",
-            label_visibility="collapsed",
-            help="Скринінговий режим — 12 базових факторів для швидкої самооцінки. Клінічний режим — 23 маркери для точного CDSS-аналізу лікарем."
-        )
+        st.markdown("<div style='font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:#475569; margin-bottom:0.35rem;'>1. Протокол діагностики:</div>", unsafe_allow_html=True)
+        mode_selection = "🩺 Клініка (23 маркери)"
         store['mode_selection'] = mode_selection
-        st.session_state['is_clinical_mode'] = ("Клініка" in mode_selection)
-        st.query_params['mode'] = 'clinical' if "Клініка" in mode_selection else 'screening'
+        st.session_state['is_clinical_mode'] = True
+        st.query_params['mode'] = 'clinical'
+        render_html("""
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:10px; padding:0.48rem 0.85rem;">
+            <span style="font-size:0.86rem; font-weight:700; color:#1E40AF;">🩺 Клініка (23 біомаркери)</span>
+            <span style="font-size:0.7rem; font-weight:700; color:#1D4ED8; background:#DBEAFE; padding:0.16rem 0.5rem; border-radius:999px;">CDSS Expert</span>
+        </div>
+        """)
 
     with conf_c2:
         st.markdown("<div style='font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:#475569; margin-bottom:0.35rem;'>2. Аудиторія подання висновку:</div>", unsafe_allow_html=True)
@@ -115,7 +109,7 @@ def render_calculator_page():
         st.session_state['is_doctor_view'] = ("Для лікаря" in persp_selection)
         st.query_params['persp'] = 'doctor' if "Для лікаря" in persp_selection else 'patient'
 
-    is_clinical_mode = "Клініка" in mode_selection
+    is_clinical_mode = True
     is_doctor_view = "Для лікаря" in persp_selection
 
     st.markdown("<div style='height:0.5rem;'></div>", unsafe_allow_html=True)
@@ -369,21 +363,52 @@ def render_calculator_page():
             with c_sex:
                 c_sex_opts = ["Жінка", "Чоловік"]
                 c_sex_idx = c_sex_opts.index(store['clin_sex']) if store['clin_sex'] in c_sex_opts else 1
-                c_sex_choice = st.radio("Біологічна стать", c_sex_opts, index=c_sex_idx, horizontal=True, key="w_clin_sex")
+                c_sex_choice = st.radio(
+                    "Біологічна стать",
+                    c_sex_opts,
+                    index=c_sex_idx,
+                    horizontal=True,
+                    key="w_clin_sex",
+                    help="Біологічна стать впливає на вікову динаміку ризику: у чоловіків серцево-судинні події зазвичай виникають раніше, у жінок ризик суттєво зростає після менопаузи."
+                )
                 store['clin_sex'] = c_sex_choice
                 clin_gender_male = 1 if c_sex_choice == "Чоловік" else 0
 
             with c_age:
-                clin_age = st.number_input("Точний вік (років)", min_value=18, max_value=95, value=int(store['clin_age']), step=1, key="w_clin_age")
+                clin_age = st.number_input(
+                    "Точний вік (років)",
+                    min_value=18,
+                    max_value=95,
+                    value=int(store['clin_age']),
+                    step=1,
+                    key="w_clin_age",
+                    help="Повний вік пацієнта (18–95 років). Вік є одним із провідних базових предикторів судинного старіння."
+                )
                 store['clin_age'] = clin_age
 
             st.markdown("<div style='height:0.4rem;'></div>", unsafe_allow_html=True)
             c_h, c_w = st.columns(2, gap="large")
             with c_h:
-                clin_height = st.number_input("Зріст (см)", min_value=135, max_value=220, value=int(store['clin_h']), step=1, key="w_clin_h")
+                clin_height = st.number_input(
+                    "Зріст (см)",
+                    min_value=135,
+                    max_value=220,
+                    value=int(store['clin_h']),
+                    step=1,
+                    key="w_clin_h",
+                    help="Використовується разом із масою тіла для точного розрахунку індексу маси тіла (ІМТ)."
+                )
                 store['clin_h'] = clin_height
             with c_w:
-                clin_weight = st.number_input("Маса тіла (кг)", min_value=35.0, max_value=220.0, value=float(store['clin_w']), step=0.5, key="w_clin_w")
+                clin_weight = st.number_input(
+                    "Маса тіла (кг)",
+                    min_value=35.0,
+                    max_value=220.0,
+                    value=float(store['clin_w']),
+                    step=0.5,
+                    key="w_clin_w",
+                    help="Поточна вага пацієнта. Оцінюється за U-кривою ІМТ: як ожиріння (ІМТ ≥30), так і дефіцит маси (<18.5 кг/м²) підвищують ризик ускладнень."
+                )
                 store['clin_w'] = clin_weight
 
             clin_bmi = round(clin_weight / ((clin_height / 100) ** 2), 1)
@@ -406,18 +431,46 @@ def render_calculator_page():
             st.markdown("<div style='height:0.4rem;'></div>", unsafe_allow_html=True)
             c_sbp, c_dbp, c_hr = st.columns(3, gap="medium")
             with c_sbp:
-                clin_ap_hi = st.number_input("САТ (мм рт. ст.)", min_value=80, max_value=230, value=int(store['clin_sbp']), step=1, key="w_clin_sbp", help="Систолічний артеріальний тиск.")
+                clin_ap_hi = st.number_input(
+                    "САТ (мм рт. ст.)",
+                    min_value=80,
+                    max_value=230,
+                    value=int(store['clin_sbp']),
+                    step=1,
+                    key="w_clin_sbp",
+                    help="Систолічний артеріальний тиск («верхній»). Норма за ESC: 110–129 мм рт. ст. (оптимально ~120); ≥140 — гіпертензія, <100 — гіпотензія."
+                )
                 store['clin_sbp'] = clin_ap_hi
             with c_dbp:
                 max_dbp_allowed = min(140, int(clin_ap_hi - 15))
-                clin_ap_lo = st.number_input("ДАТ (мм рт. ст.)", min_value=45, max_value=max_dbp_allowed, value=min(int(store['clin_dbp']), max_dbp_allowed), step=1, key="w_clin_dbp")
+                clin_ap_lo = st.number_input(
+                    "ДАТ (мм рт. ст.)",
+                    min_value=45,
+                    max_value=max_dbp_allowed,
+                    value=min(int(store['clin_dbp']), max_dbp_allowed),
+                    step=1,
+                    key="w_clin_dbp",
+                    help="Діастолічний артеріальний тиск («нижній»). Норма: 70–84 мм рт. ст. (оптимально 70–79); ≥90 — гіпертензія, <60 — знижує коронарну перфузію серця (J-крива)."
+                )
                 store['clin_dbp'] = clin_ap_lo
             with c_hr:
-                clin_heart_rate = st.number_input("ЧСС (пульс, уд/хв)", min_value=45, max_value=135, value=int(store['clin_hr']), step=1, key="w_clin_hr")
+                clin_heart_rate = st.number_input(
+                    "ЧСС (пульс, уд/хв)",
+                    min_value=45,
+                    max_value=135,
+                    value=int(store['clin_hr']),
+                    step=1,
+                    key="w_clin_hr",
+                    help="Частота серцевих скорочень у стані спокою. Норма дорослої людини: 60–80 уд/хв (оптимум 60–70); <55 — брадикардія, >95 — тахікардія."
+                )
                 store['clin_hr'] = clin_heart_rate
 
             clin_pulse_pressure = clin_ap_hi - clin_ap_lo
-            if clin_ap_hi < 120 and clin_ap_lo < 80:
+            if clin_ap_hi < 100 or clin_ap_lo < 60:
+                bp_cat = ("Гіпотензія (знижений АТ — ризик гіпоперфузії)", "#DC2626")
+            elif clin_ap_hi < 105 or clin_ap_lo < 65:
+                bp_cat = ("Прикордонно низький АТ", "#D97706")
+            elif clin_ap_hi < 120 and clin_ap_lo < 80:
                 bp_cat = ("Оптимальний АТ", "#059669")
             elif clin_ap_hi < 130 and clin_ap_lo < 85:
                 bp_cat = ("Нормальний АТ", "#059669")
@@ -426,14 +479,28 @@ def render_calculator_page():
             else:
                 bp_cat = ("Артеріальна гіпертензія", "#DC2626")
 
-            st.caption(f"ПТ: **{clin_pulse_pressure} мм рт. ст.** · Категорія: <span style='color:{bp_cat[1]}; font-weight:700;'>{bp_cat[0]}</span>", unsafe_allow_html=True)
+            hr_note = ""
+            if clin_heart_rate < 55:
+                hr_note = " · <span style='color:#DC2626; font-weight:700;'>⚠️ Брадикардія (&lt;55 уд/хв)</span>"
+            elif clin_heart_rate < 60:
+                hr_note = " · <span style='color:#D97706; font-weight:700;'>Брадикардія (&lt;60 уд/хв)</span>"
+            elif clin_heart_rate > 95:
+                hr_note = " · <span style='color:#DC2626; font-weight:700;'>⚠️ Тахікардія (&gt;95 уд/хв)</span>"
+
+            st.caption(f"ПТ: **{clin_pulse_pressure} мм рт. ст.** · Категорія: <span style='color:{bp_cat[1]}; font-weight:700;'>{bp_cat[0]}</span>{hr_note}", unsafe_allow_html=True)
 
             st.markdown("<div style='height:0.4rem;'></div>", unsafe_allow_html=True)
             c_meds, c_ecg = st.columns(2, gap="large")
             with c_meds:
                 bp_meds_opts = ["Ні (без ліків)", "Так (приймає ліки від тиску)"]
                 bp_meds_idx = bp_meds_opts.index(store['clin_bp_meds']) if store['clin_bp_meds'] in bp_meds_opts else 0
-                bp_meds_choice = st.radio("Антигіпертензивна терапія", bp_meds_opts, index=bp_meds_idx, key="w_clin_bp_meds")
+                bp_meds_choice = st.radio(
+                    "Антигіпертензивна терапія",
+                    bp_meds_opts,
+                    index=bp_meds_idx,
+                    key="w_clin_bp_meds",
+                    help="Вкажіть, чи приймає пацієнт зараз препарати для зниження артеріального тиску. Медикаментозно стримувана гіпертензія сигналізує про вищий базовий судинний ризик."
+                )
                 store['clin_bp_meds'] = bp_meds_choice
                 clin_bp_meds = 1 if "Так" in bp_meds_choice else 0
             with c_ecg:
@@ -442,7 +509,14 @@ def render_calculator_page():
                     1: "1: ST-T зміни (неспецифічні)",
                     2: "2: Гіпертрофія ЛШ (ГЛШ)"
                 }
-                clin_ecg = st.selectbox("ЕКГ спокою", options=[0, 1, 2], index=int(store['clin_ecg']), format_func=lambda x: ecg_labels[x], key="w_clin_ecg")
+                clin_ecg = st.selectbox(
+                    "ЕКГ спокою",
+                    options=[0, 1, 2],
+                    index=int(store['clin_ecg']),
+                    format_func=lambda x: ecg_labels[x],
+                    key="w_clin_ecg",
+                    help="Висновок електрокардіограми у спокої: 0 — синусовий ритм без ішемії; 1 — неспецифічні зміни сегмента ST чи зубця T; 2 — ознаки гіпертрофії міокарда лівого шлуночка (ГЛШ)."
+                )
                 store['clin_ecg'] = clin_ecg
 
             st.markdown("<div style='height:0.4rem;'></div>", unsafe_allow_html=True)
@@ -452,13 +526,27 @@ def render_calculator_page():
                 2: "2: Атипова стенокардія",
                 3: "3: Типова стенокардія напруги"
             }
-            clin_chest_pain = st.selectbox("Стенокардія / Біль за грудиною", options=[0, 1, 2, 3], index=int(store['clin_cp']), format_func=lambda x: cp_labels[x], key="w_clin_cp")
+            clin_chest_pain = st.selectbox(
+                "Стенокардія / Біль за грудиною",
+                options=[0, 1, 2, 3],
+                index=int(store['clin_cp']),
+                format_func=lambda x: cp_labels[x],
+                key="w_clin_cp",
+                help="Клінічна характеристика болю в грудній клітці: 0 — відсутній; 1 — позасерцевий (м’язовий/реберний); 2 — атиповий дискомфорт; 3 — типова стенокардія (стискаючий загрудинний біль при навантаженні, що минає в спокої або від нітрогліцерину)."
+            )
             store['clin_cp'] = clin_chest_pain
 
         with clin_tab2:
             units_opts = ["ммоль/л (Україна / ЄС)", "мг/дл (US протокол)"]
             units_idx = units_opts.index(store['clin_units_lip']) if store['clin_units_lip'] in units_opts else 0
-            c_unit_choice = st.radio("Одиниці вимірювання ліпідів:", units_opts, index=units_idx, horizontal=True, key="w_clin_units_lip")
+            c_unit_choice = st.radio(
+                "Одиниці вимірювання ліпідів:",
+                units_opts,
+                index=units_idx,
+                horizontal=True,
+                key="w_clin_units_lip",
+                help="Оберіть одиниці з вашого бланку біохімічного аналізу крові: в Україні та ЄС застосовується ммоль/л, у США — мг/дл (система автоматично перерахує показники)."
+            )
             store['clin_units_lip'] = c_unit_choice
             use_mgdl = "мг/дл" in c_unit_choice
 
@@ -466,18 +554,50 @@ def render_calculator_page():
             c_tc, c_ldl = st.columns(2, gap="large")
             with c_tc:
                 if not use_mgdl:
-                    tot_chol = st.number_input("Загальний холестерин (ммоль/л)", min_value=2.5, max_value=14.0, value=float(store['clin_tc']), step=0.1, key="w_clin_tc")
+                    tot_chol = st.number_input(
+                        "Загальний холестерин (ммоль/л)",
+                        min_value=2.5,
+                        max_value=14.0,
+                        value=float(store['clin_tc']),
+                        step=0.1,
+                        key="w_clin_tc",
+                        help="Сумарний рівень усіх фракцій холестерину крові. Оптимальний діапазон: 3.6–5.0 ммоль/л. Значення >5.2 прискорюють атеросклероз, а <3.4 можуть вказувати на виснаження."
+                    )
                     store['clin_tc'] = tot_chol
                 else:
-                    tot_chol_mg = st.number_input("Загальний холестерин (мг/дл)", min_value=90.0, max_value=550.0, value=float(store['clin_tc_mg']), step=1.0, key="w_clin_tc_mg")
+                    tot_chol_mg = st.number_input(
+                        "Загальний холестерин (мг/дл)",
+                        min_value=90.0,
+                        max_value=550.0,
+                        value=float(store['clin_tc_mg']),
+                        step=1.0,
+                        key="w_clin_tc_mg",
+                        help="Сумарний рівень холестерину у мг/дл. Оптимум: 140–193 мг/дл (відповідає 3.6–5.0 ммоль/л)."
+                    )
                     store['clin_tc_mg'] = tot_chol_mg
                     tot_chol = round(tot_chol_mg / 38.67, 2)
             with c_ldl:
                 if not use_mgdl:
-                    ldl_chol = st.number_input("ЛПНЩ / LDL ('поганий', ммоль/л)", min_value=1.0, max_value=9.0, value=float(store['clin_ldl']), step=0.1, key="w_clin_ldl")
+                    ldl_chol = st.number_input(
+                        "ЛПНЩ / LDL ('поганий', ммоль/л)",
+                        min_value=1.0,
+                        max_value=9.0,
+                        value=float(store['clin_ldl']),
+                        step=0.1,
+                        key="w_clin_ldl",
+                        help="Ліпопротеїди низької щільності — головний драйвер росту атеросклеротичних бляшок у судинах. Ціль за ESC: <2.6 ммоль/л (при високому ризику — <1.8 або <1.4 ммоль/л)."
+                    )
                     store['clin_ldl'] = ldl_chol
                 else:
-                    ldl_mg = st.number_input("ЛПНЩ / LDL (мг/дл)", min_value=40.0, max_value=350.0, value=float(store['clin_ldl_mg']), step=1.0, key="w_clin_ldl_mg")
+                    ldl_mg = st.number_input(
+                        "ЛПНЩ / LDL (мг/дл)",
+                        min_value=40.0,
+                        max_value=350.0,
+                        value=float(store['clin_ldl_mg']),
+                        step=1.0,
+                        key="w_clin_ldl_mg",
+                        help="«Поганий» холестерин у мг/дл. Цільовий поріг за ESC: <100 мг/дл (при високому ризику — <70 мг/дл)."
+                    )
                     store['clin_ldl_mg'] = ldl_mg
                     ldl_chol = round(ldl_mg / 38.67, 2)
 
@@ -485,18 +605,50 @@ def render_calculator_page():
             c_hdl, c_tg = st.columns(2, gap="large")
             with c_hdl:
                 if not use_mgdl:
-                    hdl_chol = st.number_input("ЛПВЩ / HDL ('хороший', ммоль/л)", min_value=0.5, max_value=3.5, value=float(store['clin_hdl']), step=0.05, key="w_clin_hdl")
+                    hdl_chol = st.number_input(
+                        "ЛПВЩ / HDL ('хороший', ммоль/л)",
+                        min_value=0.5,
+                        max_value=3.5,
+                        value=float(store['clin_hdl']),
+                        step=0.05,
+                        key="w_clin_hdl",
+                        help="Ліпопротеїди високої щільності очищають стінки артерій від надлишку холестерину. Норма: >1.0 (чол.) / >1.2 (жін.) ммоль/л; оптимум 1.4–2.1 ммоль/л."
+                    )
                     store['clin_hdl'] = hdl_chol
                 else:
-                    hdl_mg = st.number_input("ЛПВЩ / HDL (мг/дл)", min_value=20.0, max_value=135.0, value=float(store['clin_hdl_mg']), step=1.0, key="w_clin_hdl_mg")
+                    hdl_mg = st.number_input(
+                        "ЛПВЩ / HDL (мг/дл)",
+                        min_value=20.0,
+                        max_value=135.0,
+                        value=float(store['clin_hdl_mg']),
+                        step=1.0,
+                        key="w_clin_hdl_mg",
+                        help="«Хороший» холестерин у мг/дл. Захисний рівень: >40 мг/дл (чол.) / >46 мг/дл (жін.), оптимум 55–80 мг/дл."
+                    )
                     store['clin_hdl_mg'] = hdl_mg
                     hdl_chol = round(hdl_mg / 38.67, 2)
             with c_tg:
                 if not use_mgdl:
-                    triglycerides = st.number_input("Тригліцериди (ммоль/л)", min_value=0.4, max_value=10.0, value=float(store['clin_tg']), step=0.1, key="w_clin_tg")
+                    triglycerides = st.number_input(
+                        "Тригліцериди (ммоль/л)",
+                        min_value=0.4,
+                        max_value=10.0,
+                        value=float(store['clin_tg']),
+                        step=0.1,
+                        key="w_clin_tg",
+                        help="Нейтральні жири плазми крові (показник ліпідно-вуглеводного обміну). Норма натще: 0.7–1.7 ммоль/л; >1.7 підвищує ризик атеросклерозу та метаболічного синдрому."
+                    )
                     store['clin_tg'] = triglycerides
                 else:
-                    tg_mg = st.number_input("Тригліцериди (мг/дл)", min_value=35.0, max_value=850.0, value=float(store['clin_tg_mg']), step=1.0, key="w_clin_tg_mg")
+                    tg_mg = st.number_input(
+                        "Тригліцериди (мг/дл)",
+                        min_value=35.0,
+                        max_value=850.0,
+                        value=float(store['clin_tg_mg']),
+                        step=1.0,
+                        key="w_clin_tg_mg",
+                        help="Нейтральні жири крові у мг/дл. Норма натще: <150 мг/дл."
+                    )
                     store['clin_tg_mg'] = tg_mg
                     triglycerides = round(tg_mg / 88.57, 2)
 
@@ -512,14 +664,42 @@ def render_calculator_page():
         with clin_tab3:
             c_glu, c_hba = st.columns(2, gap="large")
             with c_glu:
-                glucose_fasting = st.number_input("Глюкоза натще (ммоль/л)", min_value=2.8, max_value=20.0, value=float(store['clin_glu']), step=0.1, key="w_clin_glu", help="Норма: <5.6 ммоль/л.")
+                glucose_fasting = st.number_input(
+                    "Глюкоза натще (ммоль/л)",
+                    min_value=2.8,
+                    max_value=20.0,
+                    value=float(store['clin_glu']),
+                    step=0.1,
+                    key="w_clin_glu",
+                    help="Рівень цукру крові натще. Фізіологічна норма: 4.0–5.5 ммоль/л; 5.6–6.9 — переддіабет; ≥7.0 — діабет; <3.9 — гіпоглікемія (ризик аритмій)."
+                )
                 store['clin_glu'] = glucose_fasting
+                if glucose_fasting < 3.9:
+                    st.caption("<span style='color:#DC2626; font-weight:700;'>⚠️ Гіпоглікемія (&lt;3.9 ммоль/л) — підвищений ризик аритмій!</span>", unsafe_allow_html=True)
             with c_hba:
-                hba1c = st.number_input("Глікований гемоглобін HbA1c (%)", min_value=4.0, max_value=14.0, value=float(store['clin_hba']), step=0.1, key="w_clin_hba", help="Норма: <5.7%.")
+                hba1c = st.number_input(
+                    "Глікований гемоглобін HbA1c (%)",
+                    min_value=4.0,
+                    max_value=14.0,
+                    value=float(store['clin_hba']),
+                    step=0.1,
+                    key="w_clin_hba",
+                    help="Відображає середній рівень глюкози крові за останні 2–3 місяці. Фізіологічна норма: 4.8–5.6%; 5.7–6.4% — переддіабет; ≥6.5% — критерій цукрового діабету."
+                )
                 store['clin_hba'] = hba1c
+                if hba1c < 4.7:
+                    st.caption("<span style='color:#D97706; font-weight:700;'>⚠️ Занижений HbA1c (&lt;4.7%) — ризик прихованих гіпоглікемій.</span>", unsafe_allow_html=True)
 
             st.markdown("<div style='height:0.4rem;'></div>", unsafe_allow_html=True)
-            clin_egfr = st.number_input("ШКФ / eGFR (CKD-EPI, мл/хв/1.73м²)", min_value=15.0, max_value=130.0, value=float(store['clin_egfr']), step=1.0, key="w_clin_egfr")
+            clin_egfr = st.number_input(
+                "ШКФ / eGFR (CKD-EPI, мл/хв/1.73м²)",
+                min_value=15.0,
+                max_value=130.0,
+                value=float(store['clin_egfr']),
+                step=1.0,
+                key="w_clin_egfr",
+                help="Швидкість клубочкової фільтрації — ключовий маркер очисної функції нирок (за креатиніном, віком і статтю). Норма: ≥90 мл/хв; зниження <60 вказує на хронічну хворобу нирок і підсилює кардіоренальний ризик."
+            )
             store['clin_egfr'] = clin_egfr
             if clin_egfr >= 90:
                 egfr_desc = ("G1: Нормальна функція нирок", "#059669")
@@ -544,11 +724,26 @@ def render_calculator_page():
                 c_smk_idx = c_smk_opts.index(store['clin_smk']) if store['clin_smk'] in c_smk_opts else 0
                 if "w_clin_smk" not in st.session_state:
                     st.session_state["w_clin_smk"] = store['clin_smk']
-                c_smk_choice = st.radio("🚬 Статус куріння:", c_smk_opts, index=c_smk_idx, horizontal=True, key="w_clin_smk")
+                c_smk_choice = st.radio(
+                    "🚬 Статус куріння:",
+                    c_smk_opts,
+                    index=c_smk_idx,
+                    horizontal=True,
+                    key="w_clin_smk",
+                    help="Тютюнопаління та вейпінг спричиняють спазм судин, пошкодження ендотелію та підвищують ризик гострого коронарного тромбозу."
+                )
                 store['clin_smk'] = c_smk_choice
                 clin_smoke = 1 if "регулярно" in c_smk_choice else 0
                 if clin_smoke:
-                    cigs_per_day = st.slider("Кількість сигарет на добу", min_value=1, max_value=60, value=int(store['clin_cigs']), step=1, key="w_clin_cigs")
+                    cigs_per_day = st.slider(
+                        "Кількість сигарет на добу",
+                        min_value=1,
+                        max_value=60,
+                        value=int(store['clin_cigs']),
+                        step=1,
+                        key="w_clin_cigs",
+                        help="Середня кількість викурених сигарет за день (модель враховує дозозалежну токсичність нікотину)."
+                    )
                     store['clin_cigs'] = cigs_per_day
                 else:
                     cigs_per_day = 0
@@ -560,17 +755,31 @@ def render_calculator_page():
                 c_alco_idx = 0 if "Помірно" in cur_alco else 1
                 if "w_clin_alco" not in st.session_state:
                     st.session_state["w_clin_alco"] = c_alco_opts[c_alco_idx]
-                c_alco_choice = st.radio("🍷 Вживання алкоголю:", c_alco_opts, index=c_alco_idx, horizontal=True, key="w_clin_alco")
+                c_alco_choice = st.radio(
+                    "🍷 Вживання алкоголю:",
+                    c_alco_opts,
+                    index=c_alco_idx,
+                    horizontal=True,
+                    key="w_clin_alco",
+                    help="Регулярне зловживання (>14 стандартних доз на тиждень) провокує підйом АТ, гіпертригліцеридемію, фібриляцію передсердь та кардіоміопатію."
+                )
                 store['clin_alco'] = c_alco_choice
                 clin_alco = 1 if "Надмірно" in c_alco_choice else 0
 
             with col_c_l2:
-                c_act_opts = ["Так (≥150 хв/тиждень)", "Ні (гіподинамія)"]
+                c_act_opts = ["Так (≥150 хв/тиждень)", "Ні (сидячий спосіб)"]
                 cur_act = store.get('clin_act', "Так")
                 c_act_idx = 0 if "Так" in cur_act else 1
                 if "w_clin_act" not in st.session_state:
                     st.session_state["w_clin_act"] = c_act_opts[c_act_idx]
-                c_act_choice = st.radio("🏃 Регулярні аеробні тренування:", c_act_opts, index=c_act_idx, horizontal=True, key="w_clin_act")
+                c_act_choice = st.radio(
+                    "🏃 Регулярні аеробні тренування:",
+                    c_act_opts,
+                    index=c_act_idx,
+                    horizontal=True,
+                    key="w_clin_act",
+                    help="Цільовий стандарт ВООЗ та ESC: мінімум 150 хв помірної аеробної активності на тиждень (швидка ходьба, плавання, велосипед) знижує судинний ризик на 20–30%."
+                )
                 store['clin_act'] = c_act_choice
                 clin_active = 1 if "Так" in c_act_choice else 0
 
@@ -581,7 +790,14 @@ def render_calculator_page():
                 c_fam_idx = 0 if "Ні" in cur_fam else 1
                 if "w_clin_fam" not in st.session_state:
                     st.session_state["w_clin_fam"] = c_fam_opts[c_fam_idx]
-                c_fam_choice = st.radio("🧬 Сімейний анамнез ранніх ССЗ:", c_fam_opts, index=c_fam_idx, horizontal=True, key="w_clin_fam")
+                c_fam_choice = st.radio(
+                    "🧬 Сімейний анамнез ранніх ССЗ:",
+                    c_fam_opts,
+                    index=c_fam_idx,
+                    horizontal=True,
+                    key="w_clin_fam",
+                    help="Обтяжена спадковість: наявність інфаркту міокарда або мозкового інсульту у близьких родичів 1-ї лінії (батьки, брат/сестра) у віці <55 років (чоловіки) або <65 років (жінки)."
+                )
                 store['clin_fam'] = c_fam_choice
                 clin_fam = 1 if "Так" in c_fam_choice else 0
 
@@ -615,57 +831,52 @@ def render_calculator_page():
             'is_clinical': True,
             'sex_str': "Чоловік" if clin_gender_male else "Жінка",
             'age_str': f"{int(clin_age)} років",
+            'age_years': int(clin_age),
             'height': clin_height,
             'weight': clin_weight,
             'bmi': clin_bmi,
             'bmi_status': bmi_status[0],
+            'sbp': clin_ap_hi,
+            'dbp': clin_ap_lo,
+            'pulse_pressure': clin_pulse_pressure,
+            'heart_rate': clin_heart_rate,
+            'bp_meds': clin_bp_meds,
+            'bp_cat': bp_cat[0],
             'bp_str': f"{clin_ap_hi}/{clin_ap_lo} мм рт. ст. (ПТ: {clin_pulse_pressure}, ЧСС: {clin_heart_rate})",
             'HighBP': 1 if clin_ap_hi >= 140 or clin_ap_lo >= 90 else 0,
             'HighChol': 1 if tot_chol >= 5.2 or ldl_chol >= 3.0 else 0,
-            'chol_str': f"ЗХ {tot_chol} / ЛПНЩ {ldl_chol} / ЛПВЩ {hdl_chol} ммоль/л (КА {ka})",
+            'tot_chol': tot_chol,
+            'ldl_chol': ldl_chol,
+            'hdl_chol': hdl_chol,
+            'triglycerides': triglycerides,
+            'ka': ka,
+            'chol_str': f"ЗХ {tot_chol} / ЛПНЩ {ldl_chol} / ЛПВЩ {hdl_chol} / ТГ {triglycerides} ммоль/л (КА {ka})",
+            'glucose_fasting': glucose_fasting,
+            'hba1c': hba1c,
+            'egfr_renal': clin_egfr,
+            'diabetes_val': 1 if (glucose_fasting >= 7.0 or hba1c >= 6.5) else 0,
             'gluc_str': f"Глюкоза {glucose_fasting} ммоль/л / HbA1c {hba1c}%",
-            'Stroke': 0,
+            'resting_ecg': clin_ecg,
+            'resting_ecg_str': ecg_labels[clin_ecg].split(': ')[-1],
+            'chest_pain_type': clin_chest_pain,
+            'chest_pain_str': cp_labels[clin_chest_pain].split(': ')[-1],
             'Smoker': 1 if cigs_per_day > 0 else 0,
             'cigs_per_day': cigs_per_day,
             'PhysActivity': clin_active,
-            'Fruits': 1,
-            'Veggies': 1,
             'HvyAlcoholConsump': clin_alco,
+            'FamilyHistory': clin_fam,
             'GenHlth_str': f"ЕКГ: {ecg_labels[clin_ecg].split(': ')[-1]}, ШКФ: {clin_egfr} мл/хв",
-            'MentHlth': 0,
-            'PhysHlth': 0,
-            'DiffWalk': 0
         }
 
-    # ── 5. КАРТКА МЕДИЧНОГО СТРАХУВАННЯ ТА БЮДЖЕТУ ──
-    st.markdown("<hr style='margin:1.4rem 0 1rem; border:none; border-bottom:1px solid #E2E8F0;'>", unsafe_allow_html=True)
-    st.markdown("<div style='font-size:0.86rem; font-weight:700; color:#2563EB; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.4rem;'>💳 Програма покриття (для терапії):</div>", unsafe_allow_html=True)
-    ins_opts = [
-        "🏛️ Державна програма «Доступні ліки» (НСЗУ / 100% реімбурсація)",
-        "🛡️ Добровільне медичне страхування (ДМС / Повне покриття)",
-        "💵 Без страхування (Самооплата / Оптимізація витрат)",
-        "💎 Преміум-страхування (VIP / Приватна кардіоклініка)"
-    ]
-    ins_idx = ins_opts.index(store['insurance_choice']) if store['insurance_choice'] in ins_opts else 0
-    insurance_choice = st.selectbox(
-        "Програма медичного покриття:",
-        options=ins_opts,
-        index=ins_idx,
-        key="w_insurance_profile",
-        help="Принцип Algorithmic Fairness: страховий статус НЕ впливає на біологічний розрахунок імовірності ССЗ, але визначає доступність та фінансову реалістичність призначеного лікування."
-    )
-    store['insurance_choice'] = insurance_choice
-    st.caption("ℹ️ *Algorithmic Fairness:* ШІ оцінює ризик суто за біомаркерами пацієнта, а програму покриття використовує для підбору фінансово досяжних ліків та розрахунку економії.")
-
-    # ── 6. АВТОМАТИЧНИЙ РОЗРАХУНОК У ФОНІ ──
+    # ── 5. АВТОМАТИЧНИЙ РОЗРАХУНОК У ФОНІ ──
     st.session_state['input_data'] = input_data
     st.session_state['is_clinical_mode'] = is_clinical_mode
     st.session_state['is_doctor_view'] = is_doctor_view
-    st.session_state['insurance_choice'] = insurance_choice
     st.session_state['patient_summary'] = patient_summary
     st.session_state['calculation_done'] = True
+    st.caption("ℹ️ *Розрахунок ризику виконується виключно за біомаркерами (Algorithmic Fairness). Підбір ліків за програмою «Доступні ліки» та опціональним ДМС доступний на сторінці результатів у вкладці «План терапії & Ліки».*")
 
-    # ── 7. ГОЛОВНА CTA-КНОПКА ──
+    # ── 6. ГОЛОВНА CTA-КНОПКА ──
     st.markdown("<div style='height:1.2rem;'></div>", unsafe_allow_html=True)
     btn_c1, btn_c2, btn_c3 = st.columns([1, 1.8, 1])
     with btn_c2:

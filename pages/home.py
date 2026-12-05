@@ -13,7 +13,7 @@ def render_home_page():
             Оцініть свій кардіоваскулярний ризик<br>за 2 хвилини за допомогою ШІ
         </h1>
         <p class="hero-subtitle">
-            Інтелектуальна система на базі передових моделей машинного навчання та Explainable AI (TreeSHAP), навчена на понад 429 000 пацієнтів для раннього виявлення серцево-судинних загроз.
+            Інтелектуальна система на базі градієнтного бустингу XGBoost та Explainable AI (TreeSHAP), навчена на клінічній когорті з 78 899 пацієнтів (CardioTrain, Framingham, NHANES) для оцінки серцево-судинних загроз.
         </p>
     </div>
     """)
@@ -34,7 +34,7 @@ def render_home_page():
             <span class="feature-icon">🤖</span>
             <div class="feature-title">Високоточний ML-прогноз</div>
             <div class="feature-desc">
-                Дворівнева діагностика: експрес-скринінг (12 ознак) та поглиблена клініка (23 біомаркери) на базі каліброваного XGBoost із ROC-AUC 0.848.
+                Поглиблена клінічна оцінка за 23 лабораторно-інструментальними біомаркерами на базі каліброваного XGBoost із ROC-AUC 0.824 (клінічна когорта).
             </div>
         </div>
         """)
@@ -64,7 +64,7 @@ def render_home_page():
     # How it works section
     render_html("""
     <div style="text-align:center; margin-bottom:1.5rem;">
-        <h2 style="font-size:1.6rem; font-weight:800; color:#1E293B; margin-bottom:0.4rem;">Як працює CardioRisk AI</h2>
+        <h2 style="font-size:1.6rem; font-weight:800; color:#1E293B; margin-bottom:0.4rem;">Як працює CardioRisk</h2>
         <div style="color:#64748B; font-size:0.92rem;">Три прості кроки від введення показників до персонального клінічного плану</div>
     </div>
     <div class="steps-container">
@@ -72,7 +72,7 @@ def render_home_page():
             <div class="step-number">1</div>
             <div>
                 <div class="step-text">Введіть показники</div>
-                <div style="font-size:0.75rem; color:#94A3B8;">Скринінг або аналізи крові</div>
+                <div style="font-size:0.75rem; color:#94A3B8;">Гемодинаміка та аналізи</div>
             </div>
         </div>
         <div class="step-arrow">➔</div>
@@ -101,16 +101,16 @@ def render_home_page():
     <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:20px; padding:2rem; text-align:center;">
         <h3 style="font-size:1.25rem; font-weight:700; color:#1E293B; margin-bottom:0.4rem;">Наукова доказовість та міжкогортна валідація</h3>
         <p style="color:#64748B; font-size:0.86rem; max-width:650px; margin:0 auto 1.5rem;">
-            Алгоритми платформи пройшли валідацію на чотирьох незалежних міжнародних медичних когортах пацієнтів та відповідають настановам ESC 2024.
+            Клінічна модель навчена на 78 899 пацієнтах (CardioTrain, Framingham, CDC NHANES), а алгоритми пояснюваного ШІ (TreeSHAP) додатково протестовані у бенчмарку на 253 680 записах CDC BRFSS.
         </p>
         <div class="trust-grid">
             <div class="trust-stat">
-                <div class="trust-number">429 686</div>
-                <div class="trust-label">Пацієнтів у вибірці</div>
+                <div class="trust-number">78 899</div>
+                <div class="trust-label">Клінічних пацієнтів</div>
             </div>
             <div class="trust-stat">
-                <div class="trust-number">0.848</div>
-                <div class="trust-label">Точність ROC-AUC</div>
+                <div class="trust-number">0.824</div>
+                <div class="trust-label">Клінічний ROC-AUC</div>
             </div>
             <div class="trust-stat">
                 <div class="trust-number">&lt; 2 мс</div>
