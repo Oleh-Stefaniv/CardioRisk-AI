@@ -1,0 +1,14 @@
+name: cardio-ai
+
+services:
+  cardio-ai-app:
+    build:
+      context: ..
+      dockerfile: Website/Dockerfile
+    container_name: cardio-ai-app
+    ports:
+      - "8501:8501"
+    volumes:
+      - ../Website:/app
+      - ../ML_Models_and_Data/models:/app/models
+    restart: unless-stopped

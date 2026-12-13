@@ -46,20 +46,14 @@ env/
 Thumbs.db
 desktop.ini
 
-# Documents & temporary notes
+# Large documents, drafts, videos & archives (keep key thesis PDFs clean if needed)
 *.docx
-1 запрос*.txt
-1 запит*.txt
-Бакалавр/
-
-# Video & large media
-відео/
+*.doc
+*.pptx
+Документи/04_Бакалавр/
+Документи/05_Відео/
+Документи/06_Робочі_чернетки/
+Документи/03_Практика_і_Щоденники/*.zip
 *.mkv
 *.mp3
 *.wav
-
-# Scratch files, debug dumps, redundant extracts & large archives
-scratch/
-results_dump.png
-presentation_extracted/
-Науково_дослідна_практика_Стефанів.zip

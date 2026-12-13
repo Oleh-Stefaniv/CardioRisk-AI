@@ -3,11 +3,12 @@ __pycache__
 *.pyo
 *.pyd
 .ipynb_checkpoints
-Datasets/
-Бакалавр/
-Notebooks/
-*.docx
-1 запрос*.txt
+ML_Models_and_Data/Datasets/
+ML_Models_and_Data/Notebooks/
+ML_Models_and_Data/reports/
+ML_Models_and_Data/archive_old_scripts/
+Документи/
 .git
+.idea
 .vscode
-!requirements.txt
+!Website/requirements.txt

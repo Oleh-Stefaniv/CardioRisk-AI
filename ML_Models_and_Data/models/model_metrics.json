@@ -1,0 +1,40 @@
+{
+  "model_name": "Screening U-Curve Integrated XGBoost (CardioRisk AI)",
+  "cohort_name": "CardioTrain + Framingham + CDC NHANES 2017-2020",
+  "cohort_size": 78899,
+  "features_count": 12,
+  "features": [
+    "age_years",
+    "gender_male",
+    "height",
+    "weight",
+    "BMI",
+    "HighBP",
+    "HighChol",
+    "Diabetes",
+    "Smoker",
+    "Alcohol",
+    "PhysActivity",
+    "FamilyHistory"
+  ],
+  "roc_auc": 0.7749,
+  "pr_auc": 0.8116,
+  "optimal_threshold": 0.5847,
+  "accuracy": 0.7033,
+  "sensitivity": 0.6698,
+  "specificity": 0.7453,
+  "monotone_constraints": {
+    "age_years": 1,
+    "gender_male": 1,
+    "height": 0,
+    "weight": 0,
+    "BMI": 0,
+    "HighBP": 1,
+    "HighChol": 1,
+    "Diabetes": 1,
+    "Smoker": 1,
+    "Alcohol": 1,
+    "PhysActivity": -1,
+    "FamilyHistory": 1
+  }
+}
